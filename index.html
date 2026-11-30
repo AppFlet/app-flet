@@ -1538,7 +1538,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 42;
+  const VERSION = 44;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
@@ -2181,6 +2181,7 @@ ${c.pct != null ? `<div class="rline"><span>Variación</span><b style="color:${c
       case 'retiros': return viewRetiros();
       case 'difcob': return viewDifCob();
       case 'pdflisto': return viewPdfListo();
+      case 'mail': return viewMail();
       case 'resumen': return viewResumen();
       default: return viewMas();
     }
@@ -2204,6 +2205,7 @@ ${window.Licencia && window.Licencia.requerida ? row('licencia', 'Licencia', esc
 ${row('clientes', 'Clientes', 'Altas, bajas, mail, teléfono y saldo inicial', true)}
 ${row('notas', 'Bitácora', 'Notas del día', false)}
 ${row('pasar', 'Pasar datos entre celulares', 'Enviar cierre, sumar cierre y saldos', false)}
+${row('mail', 'Envío de mail', mailListo() ? 'Activado · PDF al cliente' : 'Para mandar el PDF del historial', false)}
 ${row('control', 'Control de partes dev. y C.c.', 'Remitos y facturas afectados por LLSSA', false)}
 ${row('reubicar', 'Re-ubicar un cobro', 'Pasar un cobro de un cliente a otro (pide token)', false)}
 ${row('tokens', 'Tokens y control', 'Autorizaciones del titular', false)}
@@ -2367,21 +2369,64 @@ ${row('archivar', 'Limpiar historial viejo', 'Si la app se pone lenta: borra dí
     g.textAlign = 'center'; g.fillStyle = GRIS; g.font = '500 20px ' + FUENTE; g.fillText((r.incompleto ? 'Ranking incompleto (historial limpiado) · ' : '') + 'Generado el ' + horaCorta(), W / 2, y + 40);
     return cv;
   }
+  // ---------- Mail con PDF adjunto (opcional: necesita un script de Google configurado en Más) ----------
+  const MAIL_SCRIPT = `// Pegá esto en script.google.com (proyecto nuevo) y cambiá la clave por una tuya.
+const CLAVE = 'CAMBIAR-ESTA-CLAVE';
+function doPost(e) {
+  try {
+    const d = JSON.parse(e.postData.contents);
+    if (d.clave !== CLAVE) return salida({ ok: false, error: 'clave' });
+    const o = { to: d.to, subject: d.subject, body: d.body };
+    if (d.attachment) o.attachments = [Utilities.newBlob(Utilities.base64Decode(d.attachment.content), d.attachment.mime, d.attachment.name)];
+    MailApp.sendEmail(o);
+    return salida({ ok: true });
+  } catch (err) { return salida({ ok: false, error: String(err) }); }
+}
+function salida(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }`;
+  const mailListo = () => /^https:\/\/script\.google\.com\//.test(String(cfg().mailUrl || ''));
+  function mailCasilla(P) {
+    if (!P.mail || !mailListo()) return '';
+    const c = DB.clients.find((x) => x.id === P.mail.cid); if (!c || !c.email) return '';
+    return `<label class="chk" style="display:flex;gap:10px;align-items:flex-start;margin:0 0 10px"><input type="checkbox" id="pdf-mail" style="width:24px;height:24px;margin-top:2px"><span><b>Enviar también por mail al cliente</b><small style="display:block">${esc(c.email)}</small></span></label>`;
+  }
+  function enviarMailPdf(P, c) {
+    return new Promise((res) => {
+      const fr = new FileReader();
+      fr.onload = () => {
+        const b64 = String(fr.result).split(',')[1] || '', mes = (P.mail.ym || '').slice(5, 7) + '/' + (P.mail.ym || '').slice(0, 4);
+        const ac = new AbortController(), t = setTimeout(() => ac.abort(), 30000);
+        fetch(cfg().mailUrl, { method: 'POST', signal: ac.signal, body: JSON.stringify({ clave: cfg().mailClave || '', to: c.email, subject: 'Historial de cuenta corriente — Mes ' + mes, body: 'Hola, te enviamos adjunto el historial de tu cuenta corriente de ' + mes + '.\n\nEste es un envío automático.', attachment: { name: P.nombre, mime: 'application/pdf', content: b64 } }) })
+          .then((r) => r.json()).then((j) => res(j && j.ok ? { ok: true } : { ok: false, error: j && j.error === 'clave' ? 'La clave del script no coincide.' : 'El script no pudo enviarlo.' }))
+          .catch(() => res({ ok: false, error: 'No se pudo enviar (¿hay internet?).' })).then(() => clearTimeout(t));
+      };
+      fr.onerror = () => res({ ok: false, error: 'No se pudo preparar el PDF.' });
+      fr.readAsDataURL(P.blob);
+    });
+  }
+  function viewMail() {
+    const c = cfg();
+    return subHeader('Envío de mail') + `<div class="body"><section class="card sec"><h2>Para qué sirve</h2><p>Con esto, desde el historial de un cliente podés mandarle el PDF por mail. Es opcional. Hace falta internet y que el cliente tenga mail cargado.</p></section>
+<section class="card sec"><h2>1. Crear el script (una sola vez)</h2><p>Tocá el botón, abrí <b>script.google.com</b> con tu cuenta de Google, creá un proyecto nuevo, borrá lo que trae y pegá el texto. Cambiá <b>CAMBIAR-ESTA-CLAVE</b> por una clave tuya. Después: <b>Implementar → Nueva implementación → Aplicación web</b>, "Ejecutar como: yo" y "Quién tiene acceso: cualquier persona". Aceptá los permisos y copiá la URL que te da.</p>
+<button class="btn ghost" data-a="ml-copiar" style="width:100%">COPIAR EL SCRIPT</button></section>
+<section class="card sec"><h2>2. Pegar acá los datos</h2><label class="f">URL de la aplicación web<input id="ml-url" type="text" autocomplete="off" style="text-align:left" placeholder="https://script.google.com/..." value="${esc(c.mailUrl || '')}"></label>
+<label class="f">Clave (la misma del script)<input id="ml-clave" type="text" autocomplete="off" style="text-align:left" value="${esc(c.mailClave || '')}"></label>
+<button class="btn green" data-a="ml-guardar" style="width:100%;margin-top:8px">GUARDAR</button>${mailListo() ? '<button class="btn ghost" data-a="ml-quitar" style="width:100%;margin-top:8px">DESACTIVAR EL ENVÍO</button>' : ''}</section></div>` + nav();
+  }
   // Muestra la pantalla "PDF listo" con vista previa y un solo botón Descargar PDF
-  function prepararPdf(cv, nombre, volver) {
+  function prepararPdf(cv, nombre, volver, mail) {
     const url = cv.toDataURL('image/jpeg', 0.92), b64 = url.split(',')[1], bin = atob(b64), jpeg = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) jpeg[i] = bin.charCodeAt(i);
     const pdf = L.pdfImagen(jpeg, cv.width, cv.height, 842);
-    S.hpdf = { nombre, blob: new Blob([pdf], { type: 'application/pdf' }), prev: url, volver }; S.sub = 'pdflisto'; render();
+    S.hpdf = { nombre, blob: new Blob([pdf], { type: 'application/pdf' }), prev: url, volver, mail: mail || null }; S.sub = 'pdflisto'; render();
   }
   function viewPdfListo() {
     const P = S.hpdf; if (!P) { S.sub = null; return render(); }
-    return subHeader('PDF listo') + `<div class="body"><section class="card res"><div class="rline big"><span>PDF listo (1 hoja)</span></div><p class="arsub" style="margin:4px 0 8px">${esc(P.nombre)}</p><button class="btn green" data-a="pdf-bajar" style="width:100%">DESCARGAR PDF</button></section>
+    return subHeader('PDF listo') + `<div class="body"><section class="card res"><div class="rline big"><span>PDF listo (1 hoja)</span></div><p class="arsub" style="margin:4px 0 8px">${esc(P.nombre)}</p>${mailCasilla(P)}<button class="btn green" data-a="pdf-bajar" style="width:100%">DESCARGAR PDF</button></section>
 <div class="card" style="padding:6px"><img src="${P.prev}" alt="Vista previa del PDF" style="width:100%;display:block;border-radius:8px"></div></div>` + nav();
   }
   function pdfHistorial(cid, ym, volver) {
     const c = DB.clients.find((x) => x.id === cid); if (!c) return;
-    prepararPdf(lienzoHist(cid, ym), 'historial-' + String(c.name).replace(/[^A-Za-z0-9]+/g, '-').toLowerCase() + '-' + ym + '.pdf', volver);
+    prepararPdf(lienzoHist(cid, ym), 'historial-' + String(c.name).replace(/[^A-Za-z0-9]+/g, '-').toLowerCase() + '-' + ym + '.pdf', volver, { cid, ym });
   }
 
   function viewHistorial() {
@@ -2699,7 +2744,7 @@ ${R('= Diferencia', 'ar-rd2', x.d2)}${R('Acumulado', 'ar-ra2', L.r2(p.c2 + x.d2)
     const html = header('Logística', true) + `<div class="body">${lk ? bannerBloq(saved, 'ldestr') : ''}${avisoEf}
 <section class="card sec"><h2>RENDICIÓN ${esc(fechaCorta(fAnt))}</h2><div class="grid2">
 ${inp('lg-ef', 'Efectivo depositado' + (sug.fechaArqueo ? ' (Arqueo ' + fechaCorta(sug.fechaArqueo) + ')' : ''), fv(rec.efectivoAyer), 'data-lg="1" readonly style="background:#EEF1F0"')}${inp('lg-mp', 'MercadoPago', fv(rec.mercadopagoAyer), 'data-lg="1" readonly style="background:#EEF1F0"')}
-${inp('lg-tr', 'Transferencia', fv(rec.transferenciaAyer), 'data-lg="1" readonly style="background:#EEF1F0"')}</div><p style="margin:8px 0 0"><small>🔒 Estos tres valores vienen solos de ayer (Arqueo y Cierre). No se editan.</small></p></section>
+${inp('lg-tr', 'Transferencia', fv(rec.transferenciaAyer), 'data-lg="1" readonly style="background:#EEF1F0"')}<div class="f"><span>Total del día anterior</span><div id="lg-tot" style="height:52px;border-radius:12px;background:#000;color:#fff;display:flex;align-items:center;justify-content:flex-end;padding:0 14px;font-size:20px;font-weight:800">${L.fmtAR(L.r2((rec.efectivoAyer || 0) + (rec.mercadopagoAyer || 0) + (rec.transferenciaAyer || 0)))}</div></div></div><p style="margin:8px 0 0"><small>🔒 Estos tres valores vienen solos de ayer (Arqueo y Cierre). No se editan.</small></p></section>
 <section class="card sec"><h2>ACREDITACIÓN LLSSA</h2><div class="grid2">
 ${inp('lg-pa', 'Pagos afectados', fv(rec.pagosAfectado), 'data-lg="1"')}${coOk ? inp('lg-co', 'Corrección (+ / −)', fv(rec.correccion), 'data-lg="1"') : `<label class="f">Corrección (+ / −) 🔒<input type="text" id="lg-co" data-lg="1" value="${fv(rec.correccion)}" placeholder="0,00" readonly data-a="lg-co" class="${rec.correccion ? 'has' : ''}" style="background:#EEF1F0"><small style="color:#55625F">Tocá para editar (PIN del titular)</small></label>`}</div></section>
 <section class="card res"><div class="rline big"><span>Diferencia del día</span><span id="lg-rd">${difBadge(d, 'Falta acreditar', 'Acreditó de más')}</span></div>
@@ -3111,7 +3156,21 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
     }
     else if (a === 'hist-pdf') { const s = document.getElementById('hist-mes'); pdfHistorial(S.selCli, s && s.value ? s.value : today().slice(0, 7), 'historial'); }
     else if (a === 'hist-pdf-lista') { S.selCli = v; pdfHistorial(v, today().slice(0, 7), 'historial'); }
-    else if (a === 'pdf-bajar') { if (S.hpdf) { bajar(S.hpdf.nombre, S.hpdf.blob); toast('PDF guardado en Descargas.', 3500); } }
+    else if (a === 'pdf-bajar') {
+      if (!S.hpdf) return;
+      const P = S.hpdf, quiere = !!(document.getElementById('pdf-mail') || {}).checked, c = P.mail && DB.clients.find((x) => x.id === P.mail.cid);
+      bajar(P.nombre, P.blob);
+      if (quiere && c && c.email && mailListo()) { toast('PDF guardado. Enviando mail…', 6000); enviarMailPdf(P, c).then((r) => toast(r.ok ? 'Mail enviado a ' + c.email : 'PDF guardado, pero el mail NO salió. ' + r.error, r.ok ? 4000 : 7000)); }
+      else toast('PDF guardado en Descargas.', 3500);
+    }
+    else if (a === 'ml-copiar') (navigator.clipboard ? navigator.clipboard.writeText(MAIL_SCRIPT) : Promise.reject()).then(() => toast('Script copiado. Pegalo en script.google.com', 4000), () => toast('No se pudo copiar.', 3000));
+    else if (a === 'ml-guardar') {
+      const u = ((document.getElementById('ml-url') || {}).value || '').trim(), k = ((document.getElementById('ml-clave') || {}).value || '').trim();
+      if (!/^https:\/\/script\.google\.com\//.test(u)) return toast('La URL tiene que empezar con https://script.google.com/', 4500);
+      if (k.length < 4) return toast('Poné una clave de al menos 4 letras o números.', 3500);
+      cfg().mailUrl = u; cfg().mailClave = k; if (persist()) { toast('Guardado. Ya aparece la casilla en el PDF del historial.', 4000); render(); }
+    }
+    else if (a === 'ml-quitar') { cfg().mailUrl = ''; cfg().mailClave = ''; if (persist()) { toast('Envío de mail desactivado', 3000); render(); } }
     else if (a === 'rk-pdf') { const ym = S.rk || today().slice(0, 7); prepararPdf(lienzoRanking(ym), 'ranking-clientes-' + ym + '.pdf', 'ranking'); }
     else if (a === 'dcf-pdf') prepararPdf(lienzoDifCob(S.dcf || 'ambos'), 'diferencias-cobradores-' + (S.dcf || 'ambos') + '-' + today() + '.pdf', 'difcob');
     else if (a === 'dcf') { S.dcf = v; render(); }
@@ -3161,6 +3220,7 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
       else if (v === 'licencia') window.Licencia.abrir();
       else if (v === 'informe') requirePin(() => { S.inf = null; S.sub = 'informe'; render(); });
       else if (v === 'control') { S.sub = 'control'; render(); }
+      else if (v === 'mail') requirePin(() => { S.sub = 'mail'; render(); });
       else if (v === 'reubicar') { S.reu = null; S.sub = 'reubicar'; render(); }
       else if (v === 'tokens') { if (esEmpleadoTel()) { S.sub = 'tokens'; render(); } else requirePin(() => { asegurarClave(); S.tokUlt = null; S.sub = 'tokens'; render(); }); }
       else if (v === 'ranking') requirePin(() => { S.rk = null; S.sub = 'ranking'; render(); });
