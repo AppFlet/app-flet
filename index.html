@@ -1539,7 +1539,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 45;
+  const VERSION = 46;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
@@ -1902,7 +1902,7 @@ ${ctl.destinos.map((d, i) => `<div class="rline"><span><b>${esc(d.nombre)}</b> �
 `}<section class="card sec"><h2>Historial de afectados (${afect.length})</h2>
 ${afect.length ? afect.slice(0, 40).map((x) => fila(x)).join('') + (afect.length > 40 ? '<p><small>Se muestran los 40 más recientes.</small></p>' : '') : '<p>Todavía no hay afectados.</p>'}
 <p style="margin:10px 0 6px"><small>Se limpian solos los de más de 90 días. Los pendientes no se borran. Para ver lo borrado, rescatalo de un respaldo viejo.</small></p>
-<label class="btn ghost" style="display:flex;align-items:center;justify-content:center;width:100%">📂 RESCATAR DE RESPALDOS<input id="ct-file" type="file" accept=".json,application/json" multiple hidden></label></section></div>` + nav();
+<label class="btn ghost" style="display:flex;align-items:center;justify-content:center;width:100%">📂 RESCATAR DE RESPALDOS<input id="ct-file" type="file" multiple hidden></label></section></div>` + nav();
   }
   function ctlAgregarLista(items, tipo) {
     const ctl = ctlDB(); let n = 0; const dup = [];
@@ -2136,7 +2136,7 @@ ${pv.sinMatch.length ? `<div class="banner" style="margin:8px 0 0"><b>${pv.sinMa
 <button class="btn green" id="pm-ok" data-a="pm-ok" style="width:100%"${I.pmPrev && I.pmPrev.leidas ? '' : ' disabled'}>Cargar ${esc(mesCorto(I.pmYm))}</button>
 ${hayPeg ? `<a href="#" class="lnk" data-a="pm-borrar">Borrar lo pegado de ${esc(mesCorto(I.pmYm))}</a>` : ''}</section>
 <section class="card impbox"><h3>Cargar compras de respaldos viejos (provisorio)</h3><p>Elegí el último respaldo de octubre y el de noviembre sin limpiar (podés elegir los dos juntos). Se toman SOLO las compras de cada cliente; saldos, pagos y arqueo no se tocan.</p>
-<label class="btn orange">📂 Elegir respaldo(s)<input id="imp-file" type="file" accept=".json,application/json" multiple hidden></label>
+<label class="btn orange">📂 Elegir respaldo(s)<input id="imp-file" type="file" multiple hidden></label>
 ${nImp ? `<a href="#" class="lnk" data-a="imp-borrar">Borrar lo importado y empezar de nuevo (${nImp} días)</a>` : ''}</section>
 <div style="display:flex;gap:8px">${tab('mes', 'Mes vs anterior')}${tab('60', 'Últimos 60 días')}</div>
 ${I.vista === 'mes' ? `<select id="inf-mes" class="bigsel">${meses.map((m) => opt(m, ym)).join('')}</select>` : ''}
@@ -2221,7 +2221,7 @@ ${row('archivar', 'Limpiar historial viejo', 'Si la app se pone lenta: borra dí
 <label class="chk"><input type="checkbox" data-opt="rJ" ${S.rJ ? 'checked' : ''}><span><b>Archivo de respaldo (.json)</b><small>Sirve para restaurar la app</small></span></label>
 <label class="chk"><input type="checkbox" data-opt="rX" ${S.rX ? 'checked' : ''}><span><b>Planilla de Excel (.xlsx)</b><small>Saldos, movimientos, arqueo y logística para mirar o imprimir</small></span></label>
 <div class="btns"><button class="btn" data-a="respaldo">Hacer respaldo</button><button class="btn red" data-a="restaurar">Restaurar</button></div>
-<input id="file" type="file" accept=".json,application/json" hidden></section></div>` + nav();
+<input id="file" type="file" hidden></section></div>` + nav();
   }
 
   // ---- Historial ----
@@ -2822,14 +2822,14 @@ ${d.desde ? `<div class="card" style="background:#FFF9E6;border:2px dashed #E8B8
     return subHeader('Pasar datos') + `<div class="body">
 <section class="card zona zt"><div class="ztit">TITULAR ${un ? '' : LOCK}</div>
 <h2>Sumar cierre</h2><p>Abrí el archivo que te mandó el cobrador. Se <b>suma</b> a tus datos: no se borra nada. Si ya tenías algo distinto en un cliente, queda lo tuyo.</p>
-${un ? '<label class="btn ghost" style="display:flex;align-items:center;justify-content:center;width:100%">ELEGIR ARCHIVO<input id="file-c" type="file" accept=".json,application/json" hidden></label>' : '<button class="btn ghost" data-a="p-pin" style="width:100%">DESBLOQUEAR CON PIN</button>'}
+${un ? '<label class="btn ghost" style="display:flex;align-items:center;justify-content:center;width:100%">ELEGIR ARCHIVO<input id="file-c" type="file" hidden></label>' : '<button class="btn ghost" data-a="p-pin" style="width:100%">DESBLOQUEAR CON PIN</button>'}
 <h2 style="margin-top:16px">Enviar datos al día</h2><p>Genera un archivo con todos los datos al día (también sirve para mandar una corrección de días anteriores). Los cobradores lo reciben con <b>Recibir datos</b>.</p>
 ${un ? '<button class="btn" data-a="p-saldos" style="width:100%">ENVIAR DATOS</button>' : '<button class="btn ghost" data-a="p-pin" style="width:100%">DESBLOQUEAR CON PIN</button>'}</section>
 <section class="card zona zc"><div class="ztit">COBRADOR</div>
 <h2>Enviar cierre</h2><p>Manda lo que cargaste el <b>${esc(fechaLarga(S.fecha))}</b>: ${n} ${n === 1 ? 'cliente' : 'clientes'}${c.arqueo ? ', arqueo' : ''}${c.logistica ? ', logística' : ''}. Para cambiar el día, volvé a Cierre y elegí otra fecha.</p>
 <button class="btn green" data-a="p-enviar" ${nada ? 'disabled style="opacity:.4;width:100%"' : 'style="width:100%"'}>ENVIAR CIERRE</button>
-<h2 style="margin-top:16px">Recibir datos del titular</h2><p>Abrí el archivo que mandó el titular. Se actualizan los saldos y los días corregidos. Lo que ya cargaste hoy sin guardar no se pierde.</p>
-<label class="btn ghost" style="display:flex;align-items:center;justify-content:center;width:100%">ELEGIR ARCHIVO<input id="file-s" type="file" accept=".json,application/json" hidden></label></section></div>` + nav();
+<h2 style="margin-top:16px">Recibir datos del titular</h2><p>Abrí el archivo que mandó el titular. Se actualizan los saldos y los días corregidos. Lo que ya cargaste hoy sin guardar no se pierde.<br><small>Si el archivo no aparece: en WhatsApp tocalo y guardalo (⋮ → Guardar / Compartir → Guardar en el dispositivo), y en la lista de archivos buscalo en <b>Recientes</b> o en <b>Descargas</b>.</small></p>
+<label class="btn ghost" style="display:flex;align-items:center;justify-content:center;width:100%">ELEGIR ARCHIVO<input id="file-s" type="file" hidden></label></section></div>` + nav();
   }
   function enviarCierre(motivo) {
     const f = S.fecha, c = L.armarCierre(DB, f, S.name), pend = cambiosPend(f);
