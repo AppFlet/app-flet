@@ -1540,7 +1540,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 47;
+  const VERSION = 48;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
@@ -1820,7 +1820,9 @@ ${u ? `<section class="card sec" style="border:2px solid #0F4C4F"><h2>Token gene
 <section class="card sec"><h2>PIN del generador</h2><p>Se lo das al empleado para que se desbloquee solo. ${cfg().tokGenHash ? '<b>Hay un PIN cargado.</b>' : 'Todavía no hay PIN.'} Si lo cambiás y le mandás <b>Enviar datos</b>, el control vuelve.</p>
 <input id="tk-pin" type="password" inputmode="numeric" maxlength="4" placeholder="PIN nuevo (4 números)" style="width:100%;height:48px;border-radius:12px;border:1px solid #C9D3D0;padding:0 14px;font-size:20px;letter-spacing:5px;text-align:center">
 <div class="btns" style="margin-top:8px"><button class="btn green" data-a="tk-pinok">GUARDAR PIN</button><button class="btn ghost" data-a="tk-pinquitar">QUITAR</button></div></section>
-<section class="card sec"><p>Para que el empleado pueda reconocer tus tokens, mandale <b>Enviar datos</b> (Pasar datos entre celulares) una vez. Ahí recibe el validador.</p></section></div>` + nav();
+<section class="card sec"><p>Para que el empleado pueda reconocer tus tokens, mandale <b>Enviar datos</b> (Pasar datos entre celulares) una vez. Ahí recibe el validador.</p></section>
+<section class="card sec"><h2>Probar como cobrador</h2><p>Convierte <b>este equipo</b> en un equipo de cobrador, sin borrar los datos. Después cargá un <b>Enviar datos</b> tuyo en Pasar datos. <b>No lo hagas en tu celular de titular.</b></p>
+<button class="btn ghost" data-a="tk-cobrador" style="width:100%">USAR ESTE EQUIPO COMO COBRADOR</button></section></div>` + nav();
   }
   // ---------- Re-ubicar un cobro ----------
   function viewReubicar() {
@@ -3080,6 +3082,12 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
     else if (a === 'tk-pinok') { const e = document.getElementById('tk-pin'); if (!e || !/^\d{4}$/.test(e.value)) return toast('Escribí 4 números.', 3000); hashPin('G' + e.value).then((h) => { cfg().tokGenHash = h; persist(); toast('PIN guardado. Mandale Enviar datos al empleado.', 4500); render(); }); }
     else if (a === 'tk-pinquitar') { cfg().tokGenHash = ''; persist(); toast('PIN quitado. Mandale Enviar datos al empleado.', 4000); render(); }
     else if (a === 'tk-ingresar') autorizar(() => { toast('Listo', 2000); render(); });
+    else if (a === 'tk-cobrador') {
+      S.modal = { title: '¿Usar este equipo como cobrador?', ok: 'SÍ, CONVERTIR', cancel: 'ATRÁS', danger: true,
+        text: 'Este equipo deja de poder generar tokens y pasa a pedir los del titular. Los datos <b>no se borran</b>. Después tenés que cargar un <b>Enviar datos</b> del titular.<br><br>No lo hagas en tu celular de titular: ahí se pierde el generador y los tokens que ya repartiste dejan de servir.',
+        onOk: () => { const c = cfg(); delete c.tokSecret; delete c.tokSerial; delete c.tokClave; c.tokGenHash = ''; c.tokGenOk = ''; if (persist()) { S.sub = 'mas'; toast('Listo. Ahora cargá un Enviar datos del titular.', 5000); S.sub = null; render(); } } };
+      render();
+    }
     else if (a === 'tk-gen') {
       if (genDesbloq()) return;
       if (!cfg().tokGenHash) return toast('El titular todavía no creó un PIN del generador.', 4000);
