@@ -175,6 +175,7 @@ html,body{overscroll-behavior-y:none}
 .btnrow{display:flex;gap:6px;padding:10px 12px 0;flex:none}.btnrow .btn{flex:1 1 0;min-width:0;height:42px;padding:0 4px;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .zona .ztit{font-size:22px;font-weight:900;letter-spacing:1.5px;margin:-4px -4px 12px;padding:8px 12px;border-radius:10px;color:#fff!important;text-align:center}
 .zt .ztit{background:#0F4C4F}.zc .ztit{background:#B7791F}
+.mrow>svg,.mrow>span[aria-hidden],.mrow>.lock{flex:0 0 auto}
 </style>
 </head>
 <body>
@@ -1539,7 +1540,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 46;
+  const VERSION = 47;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
@@ -2193,24 +2194,25 @@ ${c.pct != null ? `<div class="rline"><span>Variación</span><b style="color:${c
     const row = (v, t, sub, lock) => `<button class="mrow" data-a="menu" data-v="${v}"><span><b>${t}</b><small>${sub}</small></span>${lock ? LOCK : '<span aria-hidden="true">›</span>'}</button>`;
     return header('Más', false) + `<div class="body">
 ${limpiezaBanner()}
-${row('limpiar', 'Limpiar (Cierre diario)', 'Borra compras y pagos de ' + esc(fechaLarga(S.fecha)), true)}
-${DB.undo ? `<button class="mrow" data-a="menu" data-v="undo" style="border-color:#E8B65A;background:#FFF8E8"><span><b>Deshacer la última limpieza</b><small>Día ${esc(fechaLarga(DB.undo.fecha))}</small></span><span aria-hidden="true">↶</span></button>` : ''}
-${row('resumen', 'Resumen del día', 'Cierre, arqueo y logística en un texto para compartir', true)}
-${row('retiros', 'Retiros', 'A la fecha, estado, cierre mes e historial por mes', true)}
 ${row('imprimir', 'Imprimir saldo clientes', 'PDF con todos los clientes (también los de saldo 0)', false)}
 ${row('difcob', 'Diferencias por cobrador', 'Cobrado menos depositado de COB 1 y COB 2, día por día', false)}
-${row('informe', 'Comparar meses', 'Informe de compras: mes contra mes, 60 días, Excel, pegar y respaldos viejos', true)}
-${row('ranking', 'Ranking de clientes', 'Quién compra más en el mes (verde, amarillo, naranja, rojo)', true)}
 ${row('historial', 'Historial', 'Movimientos y saldo de cada cliente', false)}
 ${window.Licencia && window.Licencia.requerida ? row('licencia', 'Licencia', esc(window.Licencia.resumen()) + ' · tocá para renovar', false) : ''}
-${row('clientes', 'Clientes', 'Altas, bajas, mail, teléfono y saldo inicial', true)}
 ${row('notas', 'Bitácora', 'Notas del día', false)}
 ${row('pasar', 'Pasar datos entre celulares', 'Enviar cierre, sumar cierre y saldos', false)}
 ${row('mail', 'Envío de mail', mailListo() ? 'Activado · PDF al cliente' : 'Para mandar el PDF del historial', false)}
 ${row('control', 'Control de partes dev. y C.c.', 'Remitos y facturas afectados por LLSSA', false)}
-${row('reubicar', 'Re-ubicar un cobro', 'Pasar un cobro de un cliente a otro (pide token)', false)}
 ${row('tokens', 'Tokens y control', 'Autorizaciones del titular', false)}
 ${DB.config.lector ? row('lector', 'Lector de fotos', 'Configurado ✓', false) : ''}
+<div class="empty" style="padding:14px 6px 4px;font-size:14px;font-weight:700;color:#7A3E00;text-align:left">🔒 Con PIN del titular</div>
+${DB.undo ? `<button class="mrow" data-a="menu" data-v="undo" style="border-color:#E8B65A;background:#FFF8E8"><span><b>Deshacer la última limpieza</b><small>Día ${esc(fechaLarga(DB.undo.fecha))}</small></span><span aria-hidden="true">↶</span></button>` : ''}
+${row('limpiar', 'Limpiar (Cierre diario)', 'Borra compras y pagos de ' + esc(fechaLarga(S.fecha)), true)}
+${row('resumen', 'Resumen del día', 'Cierre, arqueo y logística en un texto para compartir', true)}
+${row('retiros', 'Retiros', 'A la fecha, estado, cierre mes e historial por mes', true)}
+${row('informe', 'Comparar meses', 'Informe de compras: mes contra mes, 60 días, Excel, pegar y respaldos viejos', true)}
+${row('ranking', 'Ranking de clientes', 'Quién compra más en el mes (verde, amarillo, naranja, rojo)', true)}
+${row('clientes', 'Clientes', 'Altas, bajas, mail, teléfono y saldo inicial', true)}
+${row('reubicar', 'Re-ubicar un cobro', 'Pasar un cobro de un cliente a otro (pide token o PIN del titular)', true)}
 ${row('respaldo', 'Respaldo', 'Hacer o restaurar el archivo de respaldo', true)}
 ${row('archivar', 'Limpiar historial viejo', 'Si la app se pone lenta: borra días anteriores y deja los saldos', true)}
 <div class="empty" style="padding:14px 6px;font-size:13px">${DB.clients.length} clientes · ${dias} días guardados en este celular · versión ${VERSION}</div></div>` + nav();
@@ -3090,7 +3092,8 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
       const o = { campo: R.campo, de: R.de, a: R.a, monto: L.parseAR(R.monto) }, f = S.fecha;
       const tmp = { clients: DB.clients, allTxns: { [f]: JSON.parse(JSON.stringify(DB.allTxns[f] || {})) } }, chk = L.reubicar(tmp, f, isNaN(o.monto) ? Object.assign({}, o, { monto: 0 }) : o);
       if (!chk.ok) return toast(chk.error, 4000);
-      autorizar(() => {
+      const ir = (fn) => { if (S.reuAut) { S.reuAut = false; fn(); } else autorizar(fn); };
+      ir(() => {
         L.reubicar(DB, f, o);
         const nm = (id) => (DB.clients.find((c) => c.id === id) || {}).name || id, ct = { efectivo1: 'Efectivo COB 1', efectivo2: 'Efectivo COB 2', mercadopago: 'MercadoPago', transferencia: 'Transferencia' }[o.campo];
         DB.reubic = DB.reubic || {}; (DB.reubic[f] = DB.reubic[f] || []).push({ de: o.de, a: o.a, deNombre: nm(o.de), aNombre: nm(o.a), campo: o.campo, campoTxt: ct, monto: o.monto, por: S.name, el: new Date().toISOString() });
@@ -3222,7 +3225,7 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
       else if (v === 'informe') requirePin(() => { S.inf = null; S.sub = 'informe'; render(); });
       else if (v === 'control') { S.sub = 'control'; render(); }
       else if (v === 'mail') requirePin(() => { S.sub = 'mail'; render(); });
-      else if (v === 'reubicar') { S.reu = null; S.sub = 'reubicar'; render(); }
+      else if (v === 'reubicar') autorizar(() => { S.reuAut = true; S.reu = null; S.sub = 'reubicar'; render(); });
       else if (v === 'tokens') { if (esEmpleadoTel()) { S.sub = 'tokens'; render(); } else requirePin(() => { asegurarClave(); S.tokUlt = null; S.sub = 'tokens'; render(); }); }
       else if (v === 'ranking') requirePin(() => { S.rk = null; S.sub = 'ranking'; render(); });
       else if (v === 'historial') { S.sub = 'historial'; S.selCli = null; S.hq = ''; render(); }
