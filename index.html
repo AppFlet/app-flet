@@ -1540,7 +1540,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 48;
+  const VERSION = 49;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
@@ -1923,7 +1923,7 @@ ${afect.length ? afect.slice(0, 40).map((x) => fila(x)).join('') + (afect.length
   }
 
   // ---------- Pegar lista ----------
-  const PG_CAMPOS = [['compra', 'Compras'], ['mercadopago', 'MercadoPago'], ['transferencia', 'Transferencia'], ['efectivo1', 'Efectivo COB 1'], ['efectivo2', 'Efectivo COB 2']];
+  const PG_CAMPOS = [['compra', 'Compras'], ['mercadopago', 'MercadoPago'], ['transferencia', 'Transferencia'], ['efectivo1', 'Efec Cob 1'], ['efectivo2', 'Efec Cob 2']];
   const pgNombre = (k) => (PG_CAMPOS.find((x) => x[0] === k) || [0, k])[1];
   function pgInstrucciones(campo) {
     const fmt = 'Respondé SOLO con una lista, un cliente por renglón, con este formato exacto: NOMBRE;MONTO (monto con coma decimal y sin el signo $, por ejemplo ACOSTA;12345,67). Usá los nombres de mi lista cuando coincidan. Al final agregá un renglón: TOTAL;suma de todos los montos.';
@@ -2007,7 +2007,7 @@ ${c ? `<section class="card sec"><h2>Para el titular</h2><button class="btn ghos
     const lkC = P.campo === 'compra' && comprasBloq(f), lk = diaBloqueado(f) || lkC, tit = Date.now() < S.titularUntil;
     return subHeader('Pegar lista') + `<div class="body">
 ${lk ? (lkC && !diaBloqueado(f) ? '<div class="banner"><b>Las compras de ' + esc(fechaLarga(f)) + ' ya están confirmadas.</b> Solo el titular puede destrabarlas desde Cierre.</div>' : '<div class="banner"><b>El día ' + esc(fechaLarga(f)) + ' está guardado.</b> Volvé a Cierre y destrabalo antes de pegar una lista.</div>') : ''}
-<section class="card sec"><h2>1. ¿Qué lista es?</h2><div class="chips">${PG_CAMPOS.filter((x) => x[0] !== 'efectivo1' && x[0] !== 'efectivo2').map((x) => `<button class="btn sm ${P.campo === x[0] ? 'on' : 'ghost'}" data-a="pg-campo" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>
+<section class="card sec"><h2>1. ¿Qué lista es?</h2><div class="chips">${PG_CAMPOS.map((x) => `<button class="btn sm ${P.campo === x[0] ? 'on' : 'ghost'}" data-a="pg-campo" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>
 <p style="margin:10px 0 0">Se carga en <b>${esc(fechaLarga(f))}</b>.</p></section>
 <section class="card sec"><h2>2. ${lectorCfg() ? 'Sacá la foto' : 'Leé la foto con Claude'}</h2>
 ${lectorCfg() ? `<p>${(P.fotos || []).length ? '<b>' + P.fotos.length + ' foto(s) lista(s).</b> Podés agregar otra si la planilla tiene más hojas.' : 'Sacá la foto de la planilla. Si tiene varias hojas, sacá una foto de cada una.'}</p>
