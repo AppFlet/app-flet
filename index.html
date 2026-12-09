@@ -1540,7 +1540,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 52;
+  const VERSION = 53;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
@@ -2796,7 +2796,7 @@ ${inp('lg-pa', 'Pagos afectados', fv(rec.pagosAfectado), 'data-lg="1"')}${coOk ?
     const filas = r.filas.map((x) => `<div class="card" style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><span><b>${esc(fch(x.fecha))}</b><small style="display:block;color:#55625F">${x.nf ? 'Retiro ' + L.fmtAR(x.nf) : ''}${x.ajustes.map((j) => (x.nf ? ' · ' : '') + 'Ajuste ' + esc(j.nombre) + ' ' + L.fmtAR(j.monto)).join('')}</small></span><b>${L.fmtAR(x.total)}</b></div>`).join('');
     const ant = r.anterior ? `<div class="card" style="display:flex;justify-content:space-between;gap:10px"><span><b>Retiros anteriores a la última limpieza</b><small style="display:block;color:#55625F">Ya sumados al total del mes</small></span><b>${L.fmtAR(r.anterior)}</b></div>` : '';
     return subHeader('Retiros') + `<div class="body">
-<div class="card res" style="padding:16px"><div style="font-size:13px;color:#55625F">RETIROS A LA FECHA (todos los meses)</div><div style="font-size:30px;font-weight:800;margin:4px 0" id="re-fecha">$${L.fmtAR(L.retirosAFecha(DB))}</div></div>
+<div class="card res" style="padding:16px"><div style="font-size:13px;color:#55625F">RETIROS DE ${esc(new Date(+today().slice(0, 4), +today().slice(5, 7) - 1, 1).toLocaleDateString('es-AR', { month: 'long', year: 'numeric' }).toUpperCase())} (mes en curso)</div><div style="font-size:30px;font-weight:800;margin:4px 0" id="re-fecha">$${L.fmtAR(L.retirosMes(DB, today().slice(0, 7)).total)}</div></div>
 <section class="card sec"><h2>Estado</h2><div class="grid2">${ESTADO_CAMPOS.map(([k, t]) => inp('re-' + k, t, fv(E[k]), 'data-ret="' + k + '"')).join('')}</div>${retEstadoHTML()}<button class="btn ghost" data-a="re-limpiar" style="width:100%;margin-top:6px${(E.A || E.B || E.C) ? '' : ';opacity:.4'}"${(E.A || E.B || E.C) ? '' : ' disabled'}>LIMPIAR</button></section>
 <section class="card sec"><h2>Cierre mes</h2><div class="grid2">${L.CIERRE_MES.map(([k, t]) => inp('rc-' + k, t, fv((E.cierre || {})[k]), 'data-rc="' + k + '"')).join('')}</div><div id="rc-box">${retCierreResHTML()}</div>
 <button class="btn green" data-a="rc-fin" style="width:100%;margin-top:6px">FINALIZAR CIERRE</button></section>
