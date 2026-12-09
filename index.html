@@ -1540,7 +1540,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 53;
+  const VERSION = 54;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
@@ -1643,8 +1643,8 @@ html,body{overscroll-behavior-y:none}
     const cc = comprasConf(f);
     if (cc) {
       const cuando = new Date(cc.el), hh = isNaN(cuando) ? '' : cuando.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
-      if (!cc.enviado && !soyTitular()) return `<div style="padding:8px 12px 0"><div class="banner" style="border-color:#B3261E;background:#FDECEA"><b style="color:#B3261E">⚠ Falta enviar las compras al titular</b><small style="display:block">Confirmadas por ${esc(cc.por || '')}${hh ? ' a las ' + hh : ''}</small><div class="btns" style="margin-top:8px"><button class="btn green" data-a="cc-enviar" style="flex:1">ENVIAR CAMBIOS</button><button class="btn ghost" data-a="cc-destrabar">🔒 TITULAR</button></div></div></div>`;
-      return `<div style="padding:8px 12px 0"><div class="banner lockb"><b>🔒 Compras confirmadas y enviadas</b><small style="display:block">${esc(cc.por || '')}${hh ? ' · ' + hh : ''} — solo el titular puede cambiarlas</small><button class="btn ghost chico" data-a="cc-destrabar" style="margin-top:6px">DESTRABAR COMPRAS (titular)</button></div></div>`;
+      if (!cc.enviado && !soyTitular()) return `<div style="padding:8px 12px 0"><div class="banner" style="border-color:#B3261E;background:#FDECEA"><b style="color:#B3261E">⚠ Falta enviar las compras al titular</b><small style="display:block">Confirmadas por ${esc(cc.por || '')}${hh ? ' a las ' + hh : ''}</small><div class="btns" style="margin-top:8px"><button class="btn green" data-a="cc-enviar" style="flex:1">ENVIAR CAMBIOS</button><button class="btn ghost" data-a="cc-destrabar">🔒 DESTRABAR DÍA</button></div></div></div>`;
+      return `<div style="padding:8px 12px 0"><div class="banner lockb"><b>🔒 Compras confirmadas y enviadas</b><small style="display:block">${esc(cc.por || '')}${hh ? ' · ' + hh : ''} — solo el titular puede cambiarlas</small><button class="btn ghost chico" data-a="cc-destrabar" style="margin-top:6px">DESTRABAR DÍA (titular)</button></div></div>`;
     }
     if (!dayTotals().compras) return '';
     return `<div style="padding:8px 12px 0"><div class="banner"><b>Compras cargadas: falta confirmarlas</b><small style="display:block">Controlá el total con la planilla y confirmalo. Después ya no se pueden cambiar.</small><button class="btn green" data-a="cc-confirmar" style="width:100%;margin-top:8px">CONFIRMAR COMPRAS</button></div></div>`;
@@ -3031,12 +3031,7 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
       render();
     }
     else if (a === 'cc-enviar') enviarCompras();
-    else if (a === 'cc-destrabar') autorizar(() => {
-      S.modal = { title: '¿Destrabar las compras?', ok: 'DESTRABAR', cancel: 'ATRÁS', danger: true,
-        text: 'Se pueden volver a editar las compras del <b>' + esc(fechaLarga(S.fecha)) + '</b>. Después hay que confirmarlas y enviarlas de nuevo.',
-        onOk: () => { if (DB.comprasConf) delete DB.comprasConf[S.fecha]; persist(); toast('Compras destrabadas', 3000); } };
-      render();
-    });
+    else if (a === 'cc-destrabar') autorizar(confirmDestrabar);
     else if (a === 'ct-tab') { ctlEst().tab = v; render(); }
     else if (a === 'ct-add') {
       const E = ctlEst(), cc = E.tab === 'cc', nro = (document.getElementById('ct-nro') || {}).value || '';
@@ -3390,7 +3385,7 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
     if (t.dataset && (t.dataset.arq || t.dataset.lg)) { const n = L.parseAR(t.value); if (isNaN(n)) { toast('Ese número no es válido.'); } else { t.value = n ? L.fmtAR(n) : ''; t.classList.toggle('has', !!n); } return; }
     if (t.dataset && t.dataset.k) {
       if (diaBloqueado(S.fecha)) return toast('El día está guardado. Destrabalo con el PIN de titular.', 3500);
-      if (t.dataset.k === 'compra' && comprasBloq(S.fecha)) return toast('Las compras están confirmadas. Solo el titular las puede destrabar.', 3500);
+      if (t.dataset.k === 'compra' && comprasBloq(S.fecha)) return toast('Las compras están confirmadas. Para editarlas, el titular tiene que tocar DESTRABAR DÍA.', 3500);
       const n = L.parseAR(t.value);
       const t0 = getT(S.fecha, t.dataset.id);
       if (isNaN(n)) { toast('Ese número no es válido.'); t.value = t0 && t0[t.dataset.k] ? L.fmtAR(t0[t.dataset.k]) : ''; return; }
