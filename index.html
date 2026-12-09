@@ -1540,7 +1540,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 49;
+  const VERSION = 52;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
@@ -1630,7 +1630,10 @@ html,body{overscroll-behavior-y:none}
   const comprasConf = (f) => (DB.comprasConf && DB.comprasConf[f]) || null;
   const comprasBloq = (f) => !!comprasConf(f);
   let lastCcb = '';
+  // El titular no se manda nada a sí mismo: los avisos de "enviar" son solo para equipos de cobrador.
+  const soyTitular = () => !(!!cfg().tokClave && !cfg().tokSecret);
   function cambiosBanner() {
+    if (soyTitular()) return '';
     const p = cambiosPend(S.fecha); if (!p.n) return '';
     return `<div style="padding:8px 12px 0"><div class="banner" style="border-color:#B3261E;background:#FDECEA"><b style="color:#B3261E">⚠ Hiciste cambios después de enviar</b><small style="display:block">${p.df.length ? p.df.length + ' dato(s) modificado(s)' : ''}${p.df.length && p.reub.length ? ' · ' : ''}${p.reub.length ? p.reub.length + ' re-ubicación(es)' : ''}. Mandale el cierre de nuevo al titular.</small><button class="btn green" data-a="cc-reenviar" style="width:100%;margin-top:8px">ENVIAR CAMBIOS</button></div></div>`;
   }
@@ -1640,7 +1643,7 @@ html,body{overscroll-behavior-y:none}
     const cc = comprasConf(f);
     if (cc) {
       const cuando = new Date(cc.el), hh = isNaN(cuando) ? '' : cuando.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
-      if (!cc.enviado) return `<div style="padding:8px 12px 0"><div class="banner" style="border-color:#B3261E;background:#FDECEA"><b style="color:#B3261E">⚠ Falta enviar las compras al titular</b><small style="display:block">Confirmadas por ${esc(cc.por || '')}${hh ? ' a las ' + hh : ''}</small><div class="btns" style="margin-top:8px"><button class="btn green" data-a="cc-enviar" style="flex:1">ENVIAR CAMBIOS</button><button class="btn ghost" data-a="cc-destrabar">🔒 TITULAR</button></div></div></div>`;
+      if (!cc.enviado && !soyTitular()) return `<div style="padding:8px 12px 0"><div class="banner" style="border-color:#B3261E;background:#FDECEA"><b style="color:#B3261E">⚠ Falta enviar las compras al titular</b><small style="display:block">Confirmadas por ${esc(cc.por || '')}${hh ? ' a las ' + hh : ''}</small><div class="btns" style="margin-top:8px"><button class="btn green" data-a="cc-enviar" style="flex:1">ENVIAR CAMBIOS</button><button class="btn ghost" data-a="cc-destrabar">🔒 TITULAR</button></div></div></div>`;
       return `<div style="padding:8px 12px 0"><div class="banner lockb"><b>🔒 Compras confirmadas y enviadas</b><small style="display:block">${esc(cc.por || '')}${hh ? ' · ' + hh : ''} — solo el titular puede cambiarlas</small><button class="btn ghost chico" data-a="cc-destrabar" style="margin-top:6px">DESTRABAR COMPRAS (titular)</button></div></div>`;
     }
     if (!dayTotals().compras) return '';
@@ -1741,8 +1744,8 @@ html,body{overscroll-behavior-y:none}
   }
   function confirmDestrabar() {
     S.modal = { title: '¿Destrabar el día completo?', ok: 'DESTRABAR', danger: true,
-      text: `Se pueden volver a editar <b>todos los clientes</b> del <b>${esc(fechaLarga(S.fecha))}</b>. Acordate de tocar GUARDAR DÍA al terminar.`,
-      onOk: () => { const m = diaMeta(S.fecha); if (m) { m.guardado = false; m.actualizadoEl = new Date().toISOString(); m.editadoPor = S.name; } if (persist()) toast('Día destrabado', 3000); } };
+      text: `Se pueden volver a editar <b>todos los clientes</b> del <b>${esc(fechaLarga(S.fecha))}</b>. Esto incluye la <b>compra</b> de cada cliente (para corregirla o pasarla a otro cliente). Después hay que volver a confirmar las compras y tocar GUARDAR DÍA.`,
+      onOk: () => { const m = diaMeta(S.fecha); if (m) { m.guardado = false; m.actualizadoEl = new Date().toISOString(); m.editadoPor = S.name; } if (DB.comprasConf) delete DB.comprasConf[S.fecha]; if (persist()) toast('Día destrabado', 3000); } };
     render();
   }
 
@@ -1884,11 +1887,10 @@ ${hoy.length ? '<section class="card sec"><h2>Re-ubicaciones de este día</h2>' 
     return subHeader('Control de partes y C.c.') + `<div class="body">
 <div class="btns"><button class="btn ${tab === 'partes' ? 'on' : 'ghost'}" data-a="ct-tab" data-v="partes">Partes dev.${cuenta('partes') ? ' (' + cuenta('partes') + ')' : ''}</button><button class="btn ${tab === 'cc' ? 'on' : 'ghost'}" data-a="ct-tab" data-v="cc">C.c.${cuenta('cc') ? ' (' + cuenta('cc') + ')' : ''}</button></div>
 <section class="card sec"><h2>Cargar ${cc ? 'una factura' : 'un remito'}</h2>
-${cc ? `<label class="f">Cliente<select id="ct-cli" ${inpS}><option value="">— elegir —</option>${cli.map((c) => `<option value="${c.id}"${E.cli === c.id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
-<label class="f">N° de factura<input id="ct-nro" type="text" autocomplete="off" placeholder="Número de factura"></label>` : `<label class="f">N° de cliente<input id="ct-cod" type="text" inputmode="numeric" autocomplete="off" placeholder="Código o últimos números (ej. 719)"></label><div id="ct-pista" style="min-height:20px;margin:-4px 0 6px"></div>
-<label class="f">N° de remito<input id="ct-nro" type="text" inputmode="numeric" autocomplete="off" placeholder="Número de remito"></label>`}
+<label class="f">N° de cliente<input id="ct-cod" type="text" inputmode="numeric" autocomplete="off" placeholder="Código o últimos números (ej. 719)"></label><div id="ct-pista" style="min-height:20px;margin:-4px 0 6px"></div>
+<label class="f">${cc ? 'N° de factura' : 'N° de remito'}<input id="ct-nro" type="text" inputmode="numeric" autocomplete="off" placeholder="${cc ? 'Número de factura' : 'Número de remito'}"></label>
 <div class="btns" style="margin-top:8px"><button class="btn green" data-a="ct-add">AGREGAR</button><button class="btn ghost" data-a="ct-paste">📋 COPIAR DEL PORTAPAPELES</button></div>
-<p style="margin:8px 0 0"><small>${cc ? 'Para varias: pegá renglones con CLIENTE y N° de factura (por ejemplo, la lista que te devuelve Claude).' : 'Para varios: pegá la lista con un renglón por parte: CLIENTE y REMITO (por ejemplo 30000609 3970).'}</small></p>
+<p style="margin:8px 0 0"><small>${cc ? 'Para varias: pegá un renglón por factura: CLIENTE y N° de factura (por ejemplo 30000609 4521).' : 'Para varios: pegá la lista con un renglón por parte: CLIENTE y REMITO (por ejemplo 30000609 3970).'}</small></p>
 ${hoyNuevos.length ? '<h2 style="margin-top:14px">Cargados hoy (se revisan mañana)</h2>' + hoyNuevos.map((x) => fila(x, `<button class="chip" data-a="ct-del" data-v="${x.id}" aria-label="Quitar" style="flex:0 0 auto">✕</button>`)).join('') : ''}</section>
 ${rev.length ? `<section class="card sec" style="border:2px solid #B7791F"><h2>Revisar: ¿LLSSA los afectó?</h2><p>Tildá los que figuran <b>afectados</b> en Logística. Los que no tildes pasan a <b>pendientes</b>.</p>
 ${rev.map((x) => `<label class="chk" style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid #E3E9E7"><input type="checkbox" data-ctk="${x.id}" style="width:24px;height:24px;margin-top:2px"><span><b>${rot(x)}</b><small style="display:block">Cargado el ${esc(dd(x.fecha))}</small></span></label>`).join('')}
@@ -1897,7 +1899,7 @@ ${rev.map((x) => `<label class="chk" style="display:flex;gap:10px;align-items:fl
 ${pend.length ? pend.map((x) => fila(x, `<span class="bdg warn">${Math.max(1, Math.round((dateObj(hoy) - dateObj(x.fecha)) / 86400000))} d</span>`)).join('') : '<p>No hay pendientes.</p>'}
 <div style="border-top:1px solid #E3E9E7;margin-top:10px;padding-top:10px">${cc ? '' : '<label class="f">Apareció el parte: N° de cliente<input id="ct-cerrar-cod" type="text" inputmode="numeric" autocomplete="off" placeholder="Código o últimos números"></label><div id="ct-pista2" style="min-height:20px;margin:-4px 0 6px"></div>'}<label class="f">${cc ? 'Apareció la factura afectada: N° de factura' : 'N° de remito'}<input id="ct-cerrar" type="text" autocomplete="off" placeholder="Número"></label>
 <button class="btn green" data-a="ct-cerrar" style="width:100%;margin-top:8px">CERRAR EL CASO</button></div></section>
-${cc ? '' : `<section class="card sec"><h2>Clientes de partes (${ctl.destinos.length})</h2>
+${`<section class="card sec"><h2>Clientes de partes y C.c. (${ctl.destinos.length})</h2>
 ${ctl.destinos.length ? '' : '<div class="banner">Cargá acá los clientes a los que les hacés partes. Se hace una sola vez.</div>'}
 ${ctl.destinos.map((d, i) => `<div class="rline"><span><b>${esc(d.nombre)}</b> · ${esc(d.cod)}<br><small>${esc(d.grupo || '')}</small></span><button class="chip" data-a="ct-dquitar" data-v="${i}" aria-label="Quitar" style="flex:0 0 auto">✕</button></div>`).join('')}
 <div style="border-top:1px solid #E3E9E7;margin-top:10px;padding-top:10px"><label class="f">Grupo (ej. MILLAN)<input id="cd-gru" type="text" autocomplete="off"></label><label class="f">Nombre (ej. Central)<input id="cd-nom" type="text" autocomplete="off"></label><label class="f">Código completo<input id="cd-cod" type="text" inputmode="numeric" autocomplete="off"></label>
@@ -3025,7 +3027,7 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
       const t = dayTotals(), n = Object.keys(DB.allTxns[S.fecha] || {}).filter((k) => k !== '__meta__' && DB.allTxns[S.fecha][k].compra).length;
       S.modal = { title: 'Confirmar compras', ok: 'SÍ, ES CORRECTO', cancel: 'ATRÁS',
         text: `Total de compras: <b>$${L.fmtAR(t.compras)}</b> (${n} ${n === 1 ? 'cliente' : 'clientes'}).<br><br>¿Coincide con la planilla? Después de confirmar <b>no se pueden cambiar</b>.`,
-        onOk: () => { DB.comprasConf = DB.comprasConf || {}; DB.comprasConf[S.fecha] = { por: S.name, el: new Date().toISOString(), enviado: false }; S.open = null; if (persist()) pedirEnvioCompras(); } };
+        onOk: () => { DB.comprasConf = DB.comprasConf || {}; DB.comprasConf[S.fecha] = { por: S.name, el: new Date().toISOString(), enviado: false }; S.open = null; if (soyTitular()) { DB.comprasConf[S.fecha].enviado = true; DB.comprasConf[S.fecha].enviadoEl = DB.comprasConf[S.fecha].el; } if (persist()) { if (soyTitular()) { toast('Compras confirmadas', 2500); render(); } else pedirEnvioCompras(); } } };
       render();
     }
     else if (a === 'cc-enviar') enviarCompras();
@@ -3038,16 +3040,17 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
     else if (a === 'ct-tab') { ctlEst().tab = v; render(); }
     else if (a === 'ct-add') {
       const E = ctlEst(), cc = E.tab === 'cc', nro = (document.getElementById('ct-nro') || {}).value || '';
-      if (cc) { const cid = (document.getElementById('ct-cli') || {}).value || '', c = DB.clients.find((x) => x.id === cid); E.cli = cid; const r = L.ctlAgregar(ctlDB(), 'cc', { clave: nro, cid, cliente: c ? c.name : '' }, today(), S.name); if (!r.ok) return toast(r.error, 3500); }
-      else { const cod = (document.getElementById('ct-cod') || {}).value || '', b = L.ctlDestinoBuscar(ctlDB().destinos, cod); if (!b.ok) return toast(b.error, 4000); const r = L.ctlAgregar(ctlDB(), 'partes', { clave: nro, cod: b.dest.cod, dest: b.dest.nombre }, today(), S.name); if (!r.ok) return toast(r.error, 3500); }
+      { const cod = (document.getElementById('ct-cod') || {}).value || '', b = L.ctlDestinoBuscar(ctlDB().destinos, cod); if (!b.ok) return toast(b.error, 4000);
+        const r = cc ? L.ctlAgregar(ctlDB(), 'cc', { clave: nro, cid: b.dest.cod, cliente: b.dest.nombre }, today(), S.name) : L.ctlAgregar(ctlDB(), 'partes', { clave: nro, cod: b.dest.cod, dest: b.dest.nombre }, today(), S.name); if (!r.ok) return toast(r.error, 3500); }
       if (persist()) { toast('Agregado', 2000); render(); }
     }
     else if (a === 'ct-paste') {
       const E = ctlEst(), cc = E.tab === 'cc';
       (navigator.clipboard && navigator.clipboard.readText ? navigator.clipboard.readText() : Promise.reject()).then((txt) => {
         if (cc) {
-          const it = L.ctlLeerCC(txt, DB.clients); if (!it.length) return toast('No encontré renglones con cliente y número de factura.', 4500);
-          S.modal = { title: '¿Agregar ' + it.length + ' facturas?', ok: 'AGREGAR', cancel: 'ATRÁS', text: it.slice(0, 10).map((x) => esc(x.cliente) + (x.sinCliente ? ' <b style="color:#B3261E">(cliente no encontrado)</b>' : '') + ' · ' + esc(x.clave)).join('<br>') + (it.length > 10 ? '<br>…y ' + (it.length - 10) + ' más' : ''), onOk: () => ctlAgregarLista(it, 'cc') };
+          const it0 = L.ctlLeerPartes(txt, ctlDB().destinos); if (!it0.length) return toast('No encontré renglones con cliente y número de factura.', 4500);
+          const ok = it0.filter((x) => !x.sinCliente).map((x) => ({ clave: x.clave, cid: x.cod, cliente: x.dest })), mal = it0.filter((x) => x.sinCliente);
+          S.modal = { title: '¿Agregar ' + ok.length + ' facturas?', ok: ok.length ? 'AGREGAR' : 'ATRÁS', cancel: ok.length ? 'ATRÁS' : '', text: ok.slice(0, 15).map((x) => esc(x.cliente) + ' · ' + esc(x.clave)).join('<br>') + (ok.length > 15 ? '<br>…y ' + (ok.length - 15) + ' más' : '') + (mal.length ? '<br><b style="color:#B3261E">No se agregan (cliente no reconocido):</b><br>' + mal.slice(0, 10).map((x) => '<b style="color:#B3261E">' + esc(x.dest) + ' · ' + esc(x.clave) + '</b>').join('<br>') : ''), onOk: () => { if (ok.length) ctlAgregarLista(ok, 'cc'); } };
         } else {
           const it = L.ctlLeerPartes(txt, ctlDB().destinos); if (!it.length) return toast('No encontré renglones con cliente y remito en el portapapeles.', 4500);
           const ok = it.filter((x) => !x.sinCliente), mal = it.filter((x) => x.sinCliente);
