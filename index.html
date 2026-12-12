@@ -100,7 +100,7 @@ button,input{font:inherit}
 .datebar .dbtn{flex:1;background:transparent;border:0;color:#fff;font-size:17px;font-weight:700;height:44px}
 .box.cal{gap:10px}.calh{display:flex;align-items:center;justify-content:space-between;font-size:18px}.calh .chip{background:#E6EEEC;color:#1B2B2A;width:44px;height:40px;font-size:22px;padding:0}
 .calg{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.calw span{text-align:center;font-size:13px;color:#55625F;font-weight:700}.calw .dom,.calg .dom b{color:#B3261E}
-.cd{position:relative;height:42px;border:1px solid transparent;border-radius:10px;background:#F4F7F6;font-size:16px;padding:0}.cd.dom{background:#FBECEA}.cd.hoy{border-color:#1B6468;border-width:2px}.cd.sel{background:#1B6468}.cd.sel b{color:#fff}
+.cd{position:relative;height:42px;border:1px solid transparent;border-radius:10px;background:#F4F7F6;font-size:16px;padding:0}.cd.dom{background:#EEF1F0;opacity:.45}.cd.hoy{border-color:#1B6468;border-width:2px}.cd.sel{background:#1B6468}.cd.sel b{color:#fff}
 .cd i,.calley i{display:inline-block;width:7px;height:7px;border-radius:50%;background:#1E7A46}.cd i{position:absolute;bottom:4px;left:50%;margin-left:-3px}.cd.sel i{background:#fff}.calley{margin:0;font-size:13px;color:#55625F}
 
 .arsub{margin:4px 0 8px;font-size:12px;color:#55625F;line-height:1.35}
@@ -1583,7 +1583,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 56;
+  const VERSION = 57;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
@@ -1610,11 +1610,14 @@ html,body{overscroll-behavior-y:none}
   const ymd = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const today = () => ymd(new Date());
   const shiftDay = (f, n) => { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + n); return ymd(d); };
+  // Los domingos no se trabajan: si cae domingo, pasa al día hábil (dir -1 = sábado anterior, +1 = lunes).
+  const esDom = (f) => new Date(f + 'T12:00:00').getDay() === 0;
+  const habil = (f, dir) => (esDom(f) ? shiftDay(f, dir || -1) : f);
   const dateObj = (f) => new Date(f + 'T12:00:00');
   const S = {
     logged: false, stage: DB.config.pinHash ? 'entrar' : 'crear', buf: '', first: '', msg: '',
     name: localStorage.getItem(NAMEKEY) || '',
-    tab: 'cierre', sub: null, fecha: today(), q: '', solo: false, open: null, modal: null, toastMsg: '',
+    tab: 'cierre', sub: null, fecha: habil(today(), -1), q: '', solo: false, open: null, modal: null, toastMsg: '',
     titularUntil: 0, selCli: null, hq: '', edit: null, verInact: false, rJ: true, rX: true,
     todos: (function () { try { return localStorage.getItem('r284.todos') !== '0'; } catch (e) { return true; } })()
   };
@@ -1958,9 +1961,7 @@ ${afect.length ? afect.slice(0, 40).map((x) => fila(x)).join('') + (afect.length
     if (persist()) { toast(n + (n === 1 ? ' agregado' : ' agregados') + (dup.length ? ' · ' + dup.length + ' ya estaban' : ''), 3500); render(); }
   }
   function viewCierre() {
-    const dom = dateObj(S.fecha).getDay() === 0;
     return header('Cierre del día', true) +
-      (dom ? '<div style="padding:8px 12px 0"><div class="banner">Es domingo: normalmente no se trabaja. Podés cargar igual si hace falta.</div></div>' : '') +
       respaldoBanner() + limpiezaBanner() +
       (diaBloqueado(S.fecha) ? lockBanner() : '') + '<div id="ccb">' + (lastCcb = comprasBanner()) + '</div>' +
       `<div class="btnrow"><button class="btn sm ghost" data-a="pg-abrir">📋 Pegar lista</button><button class="btn sm filt ${S.solo ? 'on' : 'ghost'}" data-a="solo" aria-pressed="${S.solo}">${S.solo ? 'Con saldo' : 'Todos'}</button><button class="btn sm ${S.todos ? 'on' : 'ghost'}" data-a="todos" aria-pressed="${S.todos}">${S.todos ? 'Cerrar todos' : 'Abrir todos'}</button></div><div class="search"><div class="qw"><input id="q" type="text" inputmode="search" autocomplete="off" placeholder="Buscar cliente" aria-label="Buscar cliente" value="${esc(S.q)}"><button class="qx" data-a="qclear" aria-label="Borrar búsqueda" ${S.q ? '' : 'hidden'}>✕</button></div></div>` +
@@ -2587,7 +2588,7 @@ ${nuevo ? '' : `<button class="btn ${c.active === false ? 'ghost' : 'red'}" data
     let celdas = ''; for (let i = 0; i < lead; i++) celdas += '<span></span>';
     for (let n = 1; n <= nDias; n++) {
       const f = ym + '-' + String(n).padStart(2, '0'), dom = new Date(p[0], p[1] - 1, n).getDay() === 0;
-      celdas += `<button class="cd${f === S.fecha ? ' sel' : ''}${f === hoy ? ' hoy' : ''}${dom ? ' dom' : ''}" data-a="cal-dia" data-v="${f}" aria-label="${n} de ${MESES[p[1] - 1]}"><b>${n}</b>${conDatos(f) ? '<i></i>' : ''}</button>`;
+      celdas += `<button class="cd${f === S.fecha ? ' sel' : ''}${f === hoy ? ' hoy' : ''}${dom ? ' dom' : ''}" ${dom ? 'disabled' : `data-a="cal-dia" data-v="${f}"`} aria-label="${n} de ${MESES[p[1] - 1]}"><b>${n}</b>${conDatos(f) ? '<i></i>' : ''}</button>`;
     }
     return `<div class="modal" role="dialog" aria-modal="true" aria-label="Calendario"><div class="box cal"><div class="calh"><button class="chip" data-a="cal-mes" data-v="-1" aria-label="Mes anterior">‹</button><b>${mesNombre(ym)}</b><button class="chip" data-a="cal-mes" data-v="1" aria-label="Mes siguiente">›</button></div>
 <div class="calg calw"><span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span class="dom">D</span></div><div class="calg">${celdas}</div>
@@ -3075,8 +3076,8 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
     else if (a === 'cal-cerrar') { S.cal = null; render(); }
     else if (a === 'cal-mes') { S.cal.ym = L.mesMas(S.cal.ym, Number(v)); render(); }
     else if (a === 'cal-dia') { S.fecha = v; S.open = null; S.cal = null; render(); }
-    else if (a === 'cal-hoy') { S.fecha = today(); S.open = null; S.cal = null; render(); }
-    else if (a === 'dia') { S.fecha = shiftDay(S.fecha, Number(v)); S.open = null; render(); }
+    else if (a === 'cal-hoy') { S.fecha = habil(today(), -1); S.open = null; S.cal = null; render(); }
+    else if (a === 'dia') { S.fecha = habil(shiftDay(S.fecha, Number(v)), Number(v) < 0 ? -1 : 1); S.open = null; render(); }
     else if (a === 'lg-usar') { const s = L.sugLogistica(DB, S.fecha), r = DB.logisticaTxns[S.fecha]; if (r && !recBloq(r)) { r.efectivoAyer = s.efectivoAyer; if (persist()) { toast('Efectivo actualizado con el del Arqueo', 3000); render(); } } }
     else if (a === 'destrabar') autorizar(confirmDestrabar);
     else if (a === 'adestr') autorizar(() => confirmDestrabarRec('arqueo'));
@@ -3490,7 +3491,7 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
   hoyVisto = today();
   function revisarDia() {
     const h = today(); if (h === hoyVisto) return;
-    if (S.fecha === hoyVisto) S.fecha = h;
+    if (S.fecha === hoyVisto || esDom(S.fecha)) S.fecha = habil(h, -1);
     hoyVisto = h; S.open = null; if (!S.modal) render();
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) revisarDia(); });
