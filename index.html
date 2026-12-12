@@ -176,6 +176,8 @@ html,body{overscroll-behavior-y:none}
 .zona .ztit{font-size:22px;font-weight:900;letter-spacing:1.5px;margin:-4px -4px 12px;padding:8px 12px;border-radius:10px;color:#fff!important;text-align:center}
 .zt .ztit{background:#0F4C4F}.zc .ztit{background:#B7791F}
 .mrow>svg,.mrow>span[aria-hidden],.mrow>.lock{flex:0 0 auto}
+
+.f.hasmic{position:relative}.micb{position:absolute;left:6px;bottom:6px;width:34px;height:34px;border:0;border-radius:10px;background:#DCEFEA;font-size:17px;line-height:1;padding:0}
 </style>
 </head>
 <body>
@@ -881,6 +883,47 @@ html,body{overscroll-behavior-y:none}
     const n = Number(t);
     return isFinite(n) ? r2(n) : NaN;
   }
+  // ---------- Dictado por voz: "mansilla treinta mil quinientos" -> { nombre, monto } ----------
+  const HB_UNI = { cero: 0, un: 1, uno: 1, una: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, trece: 13, catorce: 14, quince: 15, dieciseis: 16, diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20, veintiun: 21, veintiuno: 21, veintiuna: 21, veintidos: 22, veintitres: 23, veinticuatro: 24, veinticinco: 25, veintiseis: 26, veintisiete: 27, veintiocho: 28, veintinueve: 29, treinta: 30, cuarenta: 40, cincuenta: 50, sesenta: 60, setenta: 70, ochenta: 80, noventa: 90, cien: 100, ciento: 100, doscientos: 200, trescientos: 300, cuatrocientos: 400, quinientos: 500, seiscientos: 600, setecientos: 700, ochocientos: 800, novecientos: 900 };
+  const hbSin = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const hbDigitos = (w) => /^[\d.,]+$/.test(w) && /\d/.test(w);
+  const hbNumWord = (w) => hbDigitos(w) || w in HB_UNI || ['mil', 'millon', 'millones', 'y', 'con', 'pesos', 'peso', 'coma', 'centavos'].includes(w);
+  function hbDig(w) {
+    if (w.includes(',')) return Number(w.replace(/\./g, '').replace(',', '.'));
+    if (/^\d{1,3}(\.\d{3})+$/.test(w)) return Number(w.replace(/\./g, ''));
+    return Number(w);
+  }
+  function hablaNumero(txt) {
+    const w = hbSin(txt).replace(/\$/g, ' ').split(/\s+/).filter(Boolean);
+    if (!w.length || !w.every(hbNumWord)) return null;
+    let total = 0, cur = 0, dec = null, alguno = false;
+    for (let i = 0; i < w.length; i++) {
+      const t = w[i];
+      if (t === 'pesos' || t === 'peso' || t === 'y') continue;
+      if (t === 'con' || t === 'coma') { dec = ''; continue; }
+      if (t === 'centavos') continue;
+      if (dec !== null) { const v = hbDigitos(t) ? hbDig(t) : HB_UNI[t]; if (v === undefined || isNaN(v)) return null; dec = v; continue; }
+      alguno = true;
+      if (hbDigitos(t)) { const v = hbDig(t); if (isNaN(v)) return null; cur += v; }
+      else if (t === 'mil') { total += (cur || 1) * 1000; cur = 0; }
+      else if (t === 'millon' || t === 'millones') { total += (cur || 1) * 1000000; cur = 0; }
+      else cur += HB_UNI[t];
+    }
+    if (!alguno) return null;
+    let n = total + cur;
+    if (dec !== null && dec !== '') n += Math.min(Number(dec), 99) / 100;
+    return r2(n);
+  }
+  // "Mansilla treinta mil quinientos" -> { nombre: 'MANSILLA', monto: 30500 }; null si no se entiende.
+  function hablaLinea(txt) {
+    const orig = String(txt || '').trim().replace(/\$/g, ' ').split(/\s+/).filter(Boolean), w = orig.map(hbSin);
+    for (let i = 1; i < w.length; i++) {
+      if (!w.slice(i).every(hbNumWord)) continue;
+      const m = hablaNumero(w.slice(i).join(' '));
+      if (m !== null && m > 0) return { nombre: orig.slice(0, i).join(' ').toUpperCase(), monto: m };
+    }
+    return null;
+  }
   // Devuelve { filas:[{linea,nombre,monto}], ignoradas:[texto], totalDeclarado }
   function leerLista(texto) {
     const filas = [], ignoradas = []; let totalDeclarado = null;
@@ -1078,7 +1121,7 @@ html,body{overscroll-behavior-y:none}
     return { hay: true, meses, desde: primero, corte };
   }
 
-  const api = { CTL_DESTINOS_MIOS, ctlDestinoBuscar, ctlNuevo, ctlAgregar, ctlParaTildar, ctlResolver, ctlCerrar, ctlCerrarId, ctlLimpiar, ctlRescatar, ctlLeerPartes, ctlLeerCC, ctlLista, tokCrear, tokLeer, TOK_TIPOS, diffDia, aplicarCambios, reubicar, CAMPOS_REUBIC, saldoTotal, avisoLimpieza, rankingMes, compararMeses, mesMas, r2, parseAR, fmtAR, KEYS, mov, saldoHasta, totalesDia, arqueoDia, arqueoAcum, difLog, logAcum, sugLogistica, resumenCorte, limpiarAntes, armarCierre, sumarCierre, cargasSinEnviar, filasExcel, recibirDatos, textoResumen, informeMensual, compras60, mesIncompleto, ultimoDiaHabil, leerComprasMes, armarPegado, cargarPegado, borrarPegado, importarCompras, borrarImportado, estVacio, estMes, sumarDias, listaSaldos, pdfSaldos, pdfImagen, retirosMes, retirosAFecha, estadoRetiros, resultadoCierreMes, CIERRE_MES, difCobradores, retiroDia, diaAnterior, detalleArqueo, leerLista, avisoRepetida, duplicadosDia, esDescartado, leerContactos, armarContactos, aplicarContactos, csvContactos, buscarCliente, armarLista, aplicarLista, normNom };
+  const api = { hablaNumero, hablaLinea, CTL_DESTINOS_MIOS, ctlDestinoBuscar, ctlNuevo, ctlAgregar, ctlParaTildar, ctlResolver, ctlCerrar, ctlCerrarId, ctlLimpiar, ctlRescatar, ctlLeerPartes, ctlLeerCC, ctlLista, tokCrear, tokLeer, TOK_TIPOS, diffDia, aplicarCambios, reubicar, CAMPOS_REUBIC, saldoTotal, avisoLimpieza, rankingMes, compararMeses, mesMas, r2, parseAR, fmtAR, KEYS, mov, saldoHasta, totalesDia, arqueoDia, arqueoAcum, difLog, logAcum, sugLogistica, resumenCorte, limpiarAntes, armarCierre, sumarCierre, cargasSinEnviar, filasExcel, recibirDatos, textoResumen, informeMensual, compras60, mesIncompleto, ultimoDiaHabil, leerComprasMes, armarPegado, cargarPegado, borrarPegado, importarCompras, borrarImportado, estVacio, estMes, sumarDias, listaSaldos, pdfSaldos, pdfImagen, retirosMes, retirosAFecha, estadoRetiros, resultadoCierreMes, CIERRE_MES, difCobradores, retiroDia, diaAnterior, detalleArqueo, leerLista, avisoRepetida, duplicadosDia, esDescartado, leerContactos, armarContactos, aplicarContactos, csvContactos, buscarCliente, armarLista, aplicarLista, normNom };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.R284 = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -1540,7 +1583,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 54;
+  const VERSION = 55;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
@@ -1699,7 +1742,7 @@ html,body{overscroll-behavior-y:none}
     const antes = L.saldoHasta(DB, c.id, f, false);
     const nuevo = L.r2(antes + L.mov(t));
     if (S.open === c.id || S.todos) {
-      const fld = (k, lab, bold) => `<label class="f">${lab}<input type="text" inputmode="decimal" data-k="${k}" data-id="${c.id}" class="${t && t[k] ? 'has' : ''}" placeholder="0,00" value="${t && t[k] ? L.fmtAR(t[k]) : ''}"${diaBloqueado(f) || (k === 'compra' && comprasBloq(f)) ? ' disabled' : ''}></label>`;
+      const fld = (k, lab, bold) => `<label class="f${(k === 'efectivo1' || k === 'efectivo2') && micOk() && !diaBloqueado(f) ? ' hasmic' : ''}">${lab}${(k === 'efectivo1' || k === 'efectivo2') && micOk() && !diaBloqueado(f) ? `<button type="button" class="micb" data-a="mic-cli" data-v="${c.id}|${k}" aria-label="Dictar importe">🎤</button>` : ''}<input type="text" inputmode="decimal" data-k="${k}" data-id="${c.id}" class="${t && t[k] ? 'has' : ''}" placeholder="0,00" value="${t && t[k] ? L.fmtAR(t[k]) : ''}"${diaBloqueado(f) || (k === 'compra' && comprasBloq(f)) ? ' disabled' : ''}></label>`;
       return `<section class="card open" aria-label="${esc(c.name)}"><button class="crow" data-a="close"><span class="n">${esc(c.name)}</span><span class="s" style="margin:0">Saldo anterior ${L.fmtAR(antes)}${S.todos ? '' : ' · cerrar ▲'}</span></button>
 <div class="grid">${fld('compra', 'Compra')}${fld('efectivo1', 'Efectivo COB 1')}${fld('efectivo2', 'Efectivo COB 2')}${fld('mercadopago', 'MercadoPago')}${fld('transferencia', 'Transferencia')}${fld('ajuste', 'Ajuste (+ / −)')}</div>
 <div class="new"><span class="a">Saldo nuevo</span><span class="b ${cls(nuevo)}" id="new-${c.id}">${L.fmtAR(nuevo)}</span></div></section>`;
@@ -2003,6 +2046,20 @@ ${c ? `<section class="card sec"><h2>Para el titular</h2><button class="btn ghos
       P.lista = lista; P.totalEsperado = null; P.paso = 'revisar'; render();
     } catch (e) { P.leyendo = false; render(); toast(e.message + ' No se cambió nada.', 6000); }
   }
+  // ---------- Micrófono (dictado). Usa el reconocimiento de voz de Chrome, que necesita internet. ----------
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const micOk = () => !!SR && navigator.onLine !== false;
+  let MIC = null;
+  function micParar() { if (MIC) { const m = MIC; MIC = null; m.activo = false; try { m.rec.stop(); } catch (e) { /* nada */ } } }
+  function dictar(opt) {
+    micParar();
+    const rec = new SR(), st = { rec, activo: true }; rec.lang = 'es-AR'; rec.interimResults = false; rec.continuous = !!opt.continuo; rec.maxAlternatives = 1; MIC = st;
+    rec.onresult = (e) => { for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) opt.onTexto(String(e.results[i][0].transcript || '').trim()); };
+    rec.onerror = (e) => { st.activo = false; toast(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'Dale permiso al micrófono (en Chrome o en Ajustes del celular) y probá de nuevo.' : e.error === 'no-speech' ? 'No escuché nada. Probá de nuevo.' : e.error === 'network' ? 'Sin conexión: el dictado necesita internet.' : 'No se pudo usar el micrófono.', 5000); };
+    rec.onend = () => { if (st.activo && opt.continuo) { try { rec.start(); return; } catch (e) { /* sigue y corta */ } } if (MIC === st) MIC = null; if (opt.onFin) opt.onFin(); };
+    try { rec.start(); return true; } catch (e) { MIC = null; toast('No se pudo activar el micrófono.', 4000); return false; }
+  }
+  const MIC_NOM = { efectivo1: 'Efectivo COB 1', efectivo2: 'Efectivo COB 2' };
   function viewPegar() {
     const P = S.pegar, f = S.fecha;
     if (P.paso === 'revisar') return viewPegarRevisar();
@@ -2022,6 +2079,7 @@ ${lectorCfg() ? `<p>${(P.fotos || []).length ? '<b>' + P.fotos.length + ' foto(s
 <section class="card sec"><h2>3. Revisá o pegá la lista</h2>
 <textarea id="pg-txt" rows="8" placeholder="ACOSTA;12345,67&#10;ANDRADA;5000,00&#10;TOTAL;17345,67" style="width:100%;border-radius:12px;border:1px solid #C9D3D0;padding:10px;font:14px ui-monospace,Menlo,Consolas,monospace"${tit ? '' : ' readonly'}>${esc(P.texto || '')}</textarea>
 ${tit ? '' : '<p style="margin:6px 0 0"><small>🔒 La lista solo se puede pegar del portapapeles. Para escribir o cambiar valores a mano hace falta el PIN del titular.</small></p>'}
+${(P.campo === 'efectivo1' || P.campo === 'efectivo2') && micOk() && !lk ? `<button class="btn ${S.pegarMic ? 'danger' : 'green'}" data-a="pg-mic" style="width:100%;margin-top:8px">${S.pegarMic ? '⏹ DETENER DICTADO (escuchando…)' : '🎤 DICTAR CLIENTE E IMPORTE'}</button><p style="margin:6px 0 0"><small>Decí el cliente y el importe, uno por vez: "Mansilla treinta mil quinientos". Cada renglón queda en la lista para que lo revises antes de aplicar.</small></p>` : ''}
 <div class="btns" style="margin-top:8px"><button class="btn ghost" data-a="pg-pegar">PEGAR DEL PORTAPAPELES</button>${tit ? '' : '<button class="btn ghost" data-a="pg-editar">✏️ EDITAR (titular)</button>'}</div></section></div>
 <div class="foot"><button class="btn green" data-a="pg-leer" style="flex:1${lk ? ';opacity:.4' : ''}"${lk ? ' disabled' : ''}>LEER LISTA</button></div>` + nav();
   }
@@ -3119,7 +3177,34 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
     }
     else if (a === 'rk-prev') { S.rk = L.mesMas(S.rk || today().slice(0, 7), -1); render(); }
     else if (a === 'rk-next') { const m = L.mesMas(S.rk || today().slice(0, 7), 1); S.rk = m >= today().slice(0, 7) ? null : m; render(); }
-    else if (a === 'pg-leer') pgLeer();
+    else if (a === 'pg-mic') {
+      if (S.pegarMic) { micParar(); S.pegarMic = false; render(); return; }
+      const e0 = document.getElementById('pg-txt'); if (e0) S.pegar.texto = e0.value;
+      S.pegarMic = true;
+      const ok = dictar({ continuo: true,
+        onTexto: (txt) => {
+          const r = L.hablaLinea(txt); if (!r) return toast('No entendí "' + txt + '". Decí el cliente y después el importe.', 4500);
+          const ta = document.getElementById('pg-txt'); S.pegar.texto = (S.pegar.texto ? S.pegar.texto.replace(/\s+$/, '') + '\n' : '') + r.nombre + ';' + L.fmtAR(r.monto);
+          if (ta) { ta.value = S.pegar.texto; ta.scrollTop = ta.scrollHeight; }
+          toast('✔ ' + r.nombre + ' · $' + L.fmtAR(r.monto), 2500);
+        },
+        onFin: () => { S.pegarMic = false; if (S.pegar && S.pegar.paso === 'texto') render(); } });
+      if (!ok) S.pegarMic = false;
+      render();
+    }
+    else if (a === 'mic-cli') {
+      const [cid, k] = String(v).split('|'), c = DB.clients.find((x) => x.id === cid);
+      if (!c || diaBloqueado(S.fecha)) return;
+      toast('🎤 Escuchando… decí el importe', 6000);
+      dictar({ continuo: false, onTexto: (txt) => {
+        const n = L.hablaNumero(txt); if (n === null || n <= 0) return toast('No entendí "' + txt + '". Probá de nuevo.', 4500);
+        S.modal = { title: '¿Cargar este importe?', ok: 'SÍ, CARGAR', cancel: 'ATRÁS',
+          text: 'Escuché: <i>' + esc(txt) + '</i><br><br><b>$' + L.fmtAR(n) + '</b> en <b>' + esc(MIC_NOM[k] || k) + '</b> de <b>' + esc(c.name) + '</b>.',
+          onOk: () => { const i = document.querySelector('input[data-k="' + k + '"][data-id="' + cid + '"]'); if (i) { i.value = L.fmtAR(n); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); } } };
+        render();
+      } });
+    }
+    else if (a === 'pg-leer') { micParar(); S.pegarMic = false; pgLeer(); }
     else if (a === 'pg-foto') { const f = document.getElementById('pg-foto'); if (f) { f.value = ''; f.click(); } }
     else if (a === 'pg-fotoborrar') { S.pegar.fotos = []; render(); }
     else if (a === 'pg-leerfotos') pgLeerFotos();
@@ -3264,7 +3349,7 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
       render();
     }
     else if (a === 'subback' && S.sub === 'cmasivo') { if (S.cmas && S.cmas.paso === 'revisar') S.cmas.paso = 'texto'; else { S.cmas = null; S.sub = 'clientes'; } render(); }
-    else if (a === 'subback' && S.pegar) { if (S.pegar.paso === 'revisar') S.pegar.paso = 'texto'; else S.pegar = null; render(); }
+    else if (a === 'subback' && S.pegar) { micParar(); S.pegarMic = false; if (S.pegar.paso === 'revisar') S.pegar.paso = 'texto'; else S.pegar = null; render(); }
     else if (a === 'subback' && S.sub === 'pdflisto') { S.sub = (S.hpdf && S.hpdf.volver) || null; S.hpdf = null; render(); }
     else if (a === 'subback') { if (S.sub === 'cform') { S.sub = 'clientes'; S.edit = null; } else if (S.sub === 'historial' && S.selCli) S.selCli = null; else S.sub = null; render(); }
     else if (a === 'hsel') { S.selCli = v; render(); }
