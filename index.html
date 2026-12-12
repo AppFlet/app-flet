@@ -177,7 +177,7 @@ html,body{overscroll-behavior-y:none}
 .zt .ztit{background:#0F4C4F}.zc .ztit{background:#B7791F}
 .mrow>svg,.mrow>span[aria-hidden],.mrow>.lock{flex:0 0 auto}
 
-.f.hasmic{position:relative}.micb{position:absolute;left:6px;bottom:6px;width:34px;height:34px;border:0;border-radius:10px;background:#DCEFEA;font-size:17px;line-height:1;padding:0}
+.f.hasmic{position:relative}.micb{position:absolute;right:0;top:-7px;width:36px;height:26px;border:0;border-radius:8px;background:#DCEFEA;font-size:15px;line-height:1;padding:0}
 </style>
 </head>
 <body>
@@ -1583,7 +1583,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 55;
+  const VERSION = 56;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
@@ -1742,7 +1742,7 @@ html,body{overscroll-behavior-y:none}
     const antes = L.saldoHasta(DB, c.id, f, false);
     const nuevo = L.r2(antes + L.mov(t));
     if (S.open === c.id || S.todos) {
-      const fld = (k, lab, bold) => `<label class="f${(k === 'efectivo1' || k === 'efectivo2') && micOk() && !diaBloqueado(f) ? ' hasmic' : ''}">${lab}${(k === 'efectivo1' || k === 'efectivo2') && micOk() && !diaBloqueado(f) ? `<button type="button" class="micb" data-a="mic-cli" data-v="${c.id}|${k}" aria-label="Dictar importe">🎤</button>` : ''}<input type="text" inputmode="decimal" data-k="${k}" data-id="${c.id}" class="${t && t[k] ? 'has' : ''}" placeholder="0,00" value="${t && t[k] ? L.fmtAR(t[k]) : ''}"${diaBloqueado(f) || (k === 'compra' && comprasBloq(f)) ? ' disabled' : ''}></label>`;
+      const fld = (k, lab0, bold) => { const lab = (k === 'efectivo1' || k === 'efectivo2') && micOk() && !diaBloqueado(f) ? lab0.replace('Efectivo', 'Efec.') : lab0; return `<label class="f${(k === 'efectivo1' || k === 'efectivo2') && micOk() && !diaBloqueado(f) ? ' hasmic' : ''}">${lab}${(k === 'efectivo1' || k === 'efectivo2') && micOk() && !diaBloqueado(f) ? `<button type="button" class="micb" data-a="mic-cli" data-v="${c.id}|${k}" aria-label="Dictar importe">🎤</button>` : ''}<input type="text" inputmode="decimal" data-k="${k}" data-id="${c.id}" class="${t && t[k] ? 'has' : ''}" placeholder="0,00" value="${t && t[k] ? L.fmtAR(t[k]) : ''}"${diaBloqueado(f) || (k === 'compra' && comprasBloq(f)) ? ' disabled' : ''}></label>`; };
       return `<section class="card open" aria-label="${esc(c.name)}"><button class="crow" data-a="close"><span class="n">${esc(c.name)}</span><span class="s" style="margin:0">Saldo anterior ${L.fmtAR(antes)}${S.todos ? '' : ' · cerrar ▲'}</span></button>
 <div class="grid">${fld('compra', 'Compra')}${fld('efectivo1', 'Efectivo COB 1')}${fld('efectivo2', 'Efectivo COB 2')}${fld('mercadopago', 'MercadoPago')}${fld('transferencia', 'Transferencia')}${fld('ajuste', 'Ajuste (+ / −)')}</div>
 <div class="new"><span class="a">Saldo nuevo</span><span class="b ${cls(nuevo)}" id="new-${c.id}">${L.fmtAR(nuevo)}</span></div></section>`;
@@ -3198,10 +3198,8 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
       toast('🎤 Escuchando… decí el importe', 6000);
       dictar({ continuo: false, onTexto: (txt) => {
         const n = L.hablaNumero(txt); if (n === null || n <= 0) return toast('No entendí "' + txt + '". Probá de nuevo.', 4500);
-        S.modal = { title: '¿Cargar este importe?', ok: 'SÍ, CARGAR', cancel: 'ATRÁS',
-          text: 'Escuché: <i>' + esc(txt) + '</i><br><br><b>$' + L.fmtAR(n) + '</b> en <b>' + esc(MIC_NOM[k] || k) + '</b> de <b>' + esc(c.name) + '</b>.',
-          onOk: () => { const i = document.querySelector('input[data-k="' + k + '"][data-id="' + cid + '"]'); if (i) { i.value = L.fmtAR(n); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); } } };
-        render();
+        const i = document.querySelector('input[data-k="' + k + '"][data-id="' + cid + '"]');
+        if (i) { i.value = L.fmtAR(n); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); toast('✔ $' + L.fmtAR(n) + ' en ' + (MIC_NOM[k] || k) + ' de ' + c.name, 3500); }
       } });
     }
     else if (a === 'pg-leer') { micParar(); S.pegarMic = false; pgLeer(); }
