@@ -178,6 +178,13 @@ html,body{overscroll-behavior-y:none}
 .mrow>svg,.mrow>span[aria-hidden],.mrow>.lock{flex:0 0 auto}
 
 .f.hasmic{position:relative}.micb{position:absolute;right:0;top:-7px;width:36px;height:26px;border:0;border-radius:8px;background:#DCEFEA;font-size:15px;line-height:1;padding:0}
+
+.acts{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px 0;flex:none}.acts:empty{display:none;padding:0}
+.btn.acb{flex:1 1 150px;min-width:0;height:auto;min-height:44px;padding:5px 8px;font-size:13.5px;line-height:1.15;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.btn.acb small{display:block;font-size:10.5px;font-weight:500;opacity:.85;margin-top:1px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btnrow .btn{font-size:13px;padding:0 2px}
+.foot .saldobtn{padding:4px 10px}
+.acts:not(:has(.acb)){display:none}
 </style>
 </head>
 <body>
@@ -1584,7 +1591,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 59;
+  const VERSION = 60;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
@@ -1682,7 +1689,8 @@ html,body{overscroll-behavior-y:none}
   function cambiosBanner() {
     if (soyTitular()) return '';
     const p = cambiosPend(S.fecha); if (!p.n) return '';
-    return `<div style="padding:8px 12px 0"><div class="banner" style="border-color:#B3261E;background:#FDECEA"><b style="color:#B3261E">⚠ Hiciste cambios después de enviar</b><small style="display:block">${p.df.length ? p.df.length + ' dato(s) modificado(s)' : ''}${p.df.length && p.reub.length ? ' · ' : ''}${p.reub.length ? p.reub.length + ' re-ubicación(es)' : ''}. Mandale el cierre de nuevo al titular.</small><button class="btn green" data-a="cc-reenviar" style="width:100%;margin-top:8px">ENVIAR CAMBIOS</button></div></div>`;
+    const det = (p.df.length ? p.df.length + ' dato(s)' : '') + (p.df.length && p.reub.length ? ' · ' : '') + (p.reub.length ? p.reub.length + ' re-ubic.' : '');
+    return `<button class="btn green acb" data-a="cc-reenviar">⚠ ENVIAR CAMBIOS<small>Hiciste cambios después de enviar${det ? ' (' + det + ')' : ''}</small></button>`;
   }
   const comprasBanner = () => cambiosBanner() + comprasBanner0();
   function comprasBanner0() {
@@ -1690,11 +1698,11 @@ html,body{overscroll-behavior-y:none}
     const cc = comprasConf(f);
     if (cc) {
       const cuando = new Date(cc.el), hh = isNaN(cuando) ? '' : cuando.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false });
-      if (!cc.enviado && !soyTitular()) return `<div style="padding:8px 12px 0"><div class="banner" style="border-color:#B3261E;background:#FDECEA"><b style="color:#B3261E">⚠ Falta enviar las compras al titular</b><small style="display:block">Confirmadas por ${esc(cc.por || '')}${hh ? ' a las ' + hh : ''}</small><div class="btns" style="margin-top:8px"><button class="btn green" data-a="cc-enviar" style="flex:1">ENVIAR CAMBIOS</button><button class="btn ghost" data-a="cc-destrabar">🔒 DESTRABAR DÍA</button></div></div></div>`;
-      return `<div style="padding:8px 12px 0"><div class="banner lockb"><b>🔒 Compras confirmadas y enviadas</b><small style="display:block">${esc(cc.por || '')}${hh ? ' · ' + hh : ''} — solo el titular puede cambiarlas</small><button class="btn ghost chico" data-a="cc-destrabar" style="margin-top:6px">DESTRABAR DÍA (titular)</button></div></div>`;
+      if (!cc.enviado && !soyTitular()) return `<button class="btn green acb" data-a="cc-enviar">⚠ ENVIAR CAMBIOS<small>Falta enviar las compras al titular</small></button><button class="btn ghost acb" data-a="cc-destrabar">🔒 DESTRABAR DÍA<small>Confirmó ${esc(cc.por || '')}${hh ? ' ' + hh : ''}</small></button>`;
+      return `<button class="btn ghost acb" data-a="cc-destrabar">🔒 DESTRABAR DÍA (titular)<small>Compras confirmadas${cc.por ? ' por ' + esc(cc.por) : ''}${hh ? ' · ' + hh : ''}</small></button>`;
     }
     if (!dayTotals().compras) return '';
-    return `<div style="padding:8px 12px 0"><div class="banner"><b>Compras cargadas: falta confirmarlas</b><small style="display:block">Controlá el total con la planilla y confirmalo. Después ya no se pueden cambiar.</small><button class="btn green" data-a="cc-confirmar" style="width:100%;margin-top:8px">CONFIRMAR COMPRAS</button></div></div>`;
+    return `<button class="btn green acb" data-a="cc-confirmar">CONFIRMAR COMPRAS<small>Controlá el total con la planilla</small></button>`;
   }
   function pedirEnvioCompras() {
     S.modal = { title: 'Enviar cambios', ok: 'ENVIAR CAMBIOS', cancel: 'DESPUÉS',
@@ -1774,13 +1782,13 @@ html,body{overscroll-behavior-y:none}
     const t = dayTotals();
     const s0 = L.saldoTotal(DB, S.fecha, false), s1 = L.saldoTotal(DB, S.fecha, true);
     const btn = diaBloqueado(S.fecha) ? '<button class="btn ghost chico" data-a="destrabar">🔒 DESTRABAR</button>' : '<button class="btn green chico" data-a="guardar">GUARDAR DÍA</button>';
-    return `<div class="toprow"><button class="saldot saldobtn" data-a="saldototal" aria-label="Ver cómo se calcula el Saldo Total"><span>Saldo Total ▸</span><b id="tot-saldo">${L.fmtAR(s1)}</b><small>inicio del día: <span id="tot-saldo0">${L.fmtAR(s0)}</span></small></button>${btn}</div><div class="tots"><div class="t">Compras<b id="tot-compras">${L.fmtAR(t.compras)}</b></div><div class="t">EFECTIVO<b id="tot-efectivo">${L.fmtAR(L.r2(t.efectivo1 + t.efectivo2))}</b></div><div class="t">MP DÍA<b id="tot-mp">${L.fmtAR(t.mercadopago)}</b></div><div class="t">TRANSFER.<b id="tot-transf">${L.fmtAR(t.transferencia)}</b></div></div>`;
+    return `<div class="toprow"><button class="saldot saldobtn" data-a="saldototal" aria-label="Ver cómo se calcula el Saldo Total"><span>Saldo Total ▸</span><b id="tot-saldo">${L.fmtAR(s1)}</b></button>${btn}</div><div class="tots"><div class="t">Compras<b id="tot-compras">${L.fmtAR(t.compras)}</b></div><div class="t">EFECTIVO<b id="tot-efectivo">${L.fmtAR(L.r2(t.efectivo1 + t.efectivo2))}</b></div><div class="t">MP DÍA<b id="tot-mp">${L.fmtAR(t.mercadopago)}</b></div><div class="t">TRANSFER.<b id="tot-transf">${L.fmtAR(t.transferencia)}</b></div></div>`;
   }
 
   function lockBanner() {
     const m = diaMeta(S.fecha) || {}, d = m.actualizadoEl ? new Date(m.actualizadoEl) : null;
     const cuando = d && !isNaN(d) ? d.toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }) : '';
-    return `<div style="padding:8px 12px 0"><div class="banner lockb"><b>🔒 Día guardado</b><small>${esc(m.editadoPor || '')}${cuando ? ' · ' + esc(cuando) : ''} — para modificarlo, tocá DESTRABAR abajo</small></div></div>`;
+    return `<div style="padding:6px 12px 0"><div class="banner lockb" style="padding:6px 10px;font-size:13px"><b>🔒 Día guardado</b> ${esc(m.editadoPor || '')}${cuando ? ' · ' + esc(cuando) : ''} — para modificarlo, DESTRABAR abajo</div></div>`;
   }
   function confirmDestrabarRec(tipo) {
     const k = tipo === 'arqueo' ? 'arqueo' : 'logisticaTxns', nom = tipo === 'arqueo' ? 'el Arqueo' : 'la Logística';
@@ -1963,9 +1971,9 @@ ${afect.length ? afect.slice(0, 40).map((x) => fila(x)).join('') + (afect.length
   }
   function viewCierre() {
     return header('Cierre del día', true) +
-      respaldoBanner() + limpiezaBanner() +
-      (diaBloqueado(S.fecha) ? lockBanner() : '') + '<div id="ccb">' + (lastCcb = comprasBanner()) + '</div>' +
-      `<div class="btnrow"><button class="btn sm ghost" data-a="pg-abrir">📋 Pegar lista</button><button class="btn sm filt ${S.solo ? 'on' : 'ghost'}" data-a="solo" aria-pressed="${S.solo}">${S.solo ? 'Con saldo' : 'Todos'}</button><button class="btn sm ${S.todos ? 'on' : 'ghost'}" data-a="todos" aria-pressed="${S.todos}">${S.todos ? 'Cerrar todos' : 'Abrir todos'}</button></div><div class="search"><div class="qw"><input id="q" type="text" inputmode="search" autocomplete="off" placeholder="Buscar cliente" aria-label="Buscar cliente" value="${esc(S.q)}"><button class="qx" data-a="qclear" aria-label="Borrar búsqueda" ${S.q ? '' : 'hidden'}>✕</button></div></div>` +
+      limpiezaBanner() + (diaBloqueado(S.fecha) ? lockBanner() : '') +
+      '<div class="acts">' + respaldoBanner() + '<div id="ccb" style="display:contents">' + (lastCcb = comprasBanner()) + '</div></div>' +
+      `<div class="btnrow"><button class="btn sm ghost" data-a="pg-abrir">📋 Pegar</button><button class="btn sm filt ${S.solo ? 'on' : 'ghost'}" data-a="solo" aria-pressed="${S.solo}">${S.solo ? 'Con saldo' : 'Todos'}</button><button class="btn sm ${S.todos ? 'on' : 'ghost'}" data-a="todos" aria-pressed="${S.todos}">${S.todos ? 'Cerrar todos' : 'Abrir todos'}</button><button class="btn sm ${(S.busq || S.q) ? 'on' : 'ghost'}" data-a="busq" aria-pressed="${!!(S.busq || S.q)}">🔍 Buscar</button></div>${(S.busq || S.q) ? `<div class="search"><div class="qw"><input id="q" type="text" inputmode="search" autocomplete="off" placeholder="Buscar cliente" aria-label="Buscar cliente" value="${esc(S.q)}"><button class="qx" data-a="qclear" aria-label="Cerrar búsqueda">✕</button></div></div>` : ''}` +
       `<div class="body" id="list">${listHTML()}</div><button class="upbtn" data-a="arriba" aria-label="Volver arriba" hidden>↑</button><div class="foot" id="foot">${footHTML()}</div>` + nav();
   }
 
@@ -2615,7 +2623,7 @@ ${nuevo ? '' : `<button class="btn ${c.active === false ? 'ghost' : 'red'}" data
     const mp = document.getElementById('mpin'); if (mp) mp.focus();
   }
 
-  function e2x() { const x = document.querySelector('.qx'); if (x) x.hidden = !S.q; }
+  function e2x() {}
   function refreshList() { const l = document.getElementById('list'); if (l) l.innerHTML = listHTML(); }
   function refreshFoot() { const f = document.getElementById('foot'); if (f) f.innerHTML = footHTML(); }
 
@@ -2670,8 +2678,7 @@ ${nuevo ? '' : `<button class="btn ${c.active === false ? 'ghost' : 'red'}" data
   }
   function respaldoBanner() {
     const r = respaldoPendiente(); if (r === null) return '';
-    const cuando = r ? 'Último respaldo: ' + fechaCorta(ymd(new Date(r))) + '.' : 'Todavía no hiciste ningún respaldo.';
-    return `<div style="padding:8px 12px 0"><div class="banner" style="background:#FDE7E5;border-color:#B3261E;color:#8C1D18"><b>⚠️ Respaldo pendiente.</b> ${cuando} Si se pierde el celular se pierde todo.<br><button class="btn red sm" data-a="resp-ya" style="margin-top:8px;width:100%">RESPALDAR AHORA (Drive, WhatsApp…)</button></div></div>`;
+    return `<button class="btn red acb" data-a="resp-ya" style="background:#FDE7E5">⚠️ RESPALDAR AHORA<small>${r ? 'Último: ' + fechaCorta(ymd(new Date(r))) : 'Todavía no hiciste ninguno'}</small></button>`;
   }
   async function respaldoRapido() {
     const ok = await entregar(nombreResp(), new Blob([JSON.stringify(datosCompletos(), null, 2)], { type: 'application/json' }), 'Respaldo guardado en Descargas. Subilo a tu Drive.');
@@ -3219,7 +3226,8 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
     }
     else if (a === 'pg-atras') { S.pegar.paso = 'texto'; render(); }
     else if (a === 'pg-aplicar') pgAplicar();
-    else if (a === 'qclear') { S.q = ''; const i = document.getElementById('q'); if (i) { i.value = ''; i.focus(); } e2x(); refreshList(); }
+    else if (a === 'qclear') { S.q = ''; S.busq = false; render(); }
+    else if (a === 'busq') { if (S.busq || S.q) { S.q = ''; S.busq = false; render(); } else { S.busq = true; render(); const i = document.getElementById('q'); if (i) i.focus(); } }
     else if (a === 'arriba') { const l = document.getElementById('list'); if (l) l.scrollTo({ top: 0, behavior: 'smooth' }); }
     else if (a === 'solo') { S.solo = !S.solo; render(); }
     else if (a === 'todos') { S.todos = !S.todos; try { localStorage.setItem('r284.todos', S.todos ? '1' : '0'); } catch (e) {} S.open = null; render(); }
