@@ -1591,7 +1591,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 60;
+  const VERSION = 61;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
@@ -2653,12 +2653,26 @@ ${nuevo ? '' : `<button class="btn ${c.active === false ? 'ghost' : 'red'}" data
   }
   // Para mandar por WhatsApp/mail si el celular deja; si no, se baja a Descargas.
   const nombreResp = () => { const t = today(); return 'resp_am_' + t.slice(8, 10) + t.slice(5, 7) + '.json'; }; // resp_am_ddmm
+  async function compartir(nombre, blob) {
+    const tipos = [blob.type]; if (blob.type === 'application/json') tipos.push('text/plain');
+    for (const t of tipos) {
+      try {
+        const f = new File([blob], nombre, { type: t });
+        if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: nombre }); return 'ok'; }
+      } catch (e) { if (e && e.name === 'AbortError') return 'cancel'; }
+    }
+    return 'no';
+  }
   async function entregar(nombre, blob, aviso) {
-    try {
-      const f = new File([blob], nombre, { type: blob.type });
-      if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: nombre }); toast('Listo, enviado.', 3000); return true; }
-    } catch (e) { if (e && e.name === 'AbortError') { toast('Se canceló el envío.', 3000); return false; } }
-    bajar(nombre, blob); toast(aviso || 'Archivo guardado en Descargas.', 4500); return true;
+    const r = await compartir(nombre, blob);
+    if (r === 'ok') { toast('Listo, enviado.', 3000); return true; }
+    if (r === 'cancel') { toast('Se canceló el envío.', 3000); return false; }
+    // No se abrió el menú de compartir: se guarda en Descargas y se ofrece reintentar con un toque nuevo.
+    bajar(nombre, blob);
+    S.modal = { title: 'Archivo guardado', ok: 'COMPARTIR', cancel: 'LISTO',
+      text: esc(aviso || 'Archivo guardado en Descargas.') + '<br><br>Quedó en <b>Descargas</b> con el nombre:<br><b>' + esc(nombre) + '</b><br><br>Tocá <b>COMPARTIR</b> para mandarlo por WhatsApp. Si no se abre, entrá a WhatsApp → 📎 → Documento → Descargas y elegí ese archivo.',
+      onOk: async () => { const x = await compartir(nombre, blob); if (x === 'ok') toast('Listo, enviado.', 3000); else if (x === 'no') toast('Este celular no abre el menú. Mandalo desde WhatsApp → 📎 → Documento.', 6000); } };
+    render(); return true;
   }
   const datosCompletos = () => ({ exportedAt: new Date().toISOString(), clients: DB.clients, allTxns: DB.allTxns, arqueo: DB.arqueo, logisticaTxns: DB.logisticaTxns, baseSemana: DB.baseSemana, notas: DB.notas, retirosArch: DB.retirosArch, retEstado: DB.retEstado, estCompras: DB.estCompras, comprasConf: DB.comprasConf || {}, reubic: DB.reubic || {}, envios: DB.envios || {}, control: DB.control || { partes: [], cc: [] } });
   function marcarRespaldo() {
