@@ -660,9 +660,10 @@ html,body{overscroll-behavior-y:none}
     Object.keys(db.arqueo || {}).concat(Object.keys(db.allTxns || {})).forEach((d) => meses.add(d.slice(0, 7)));
     let t = 0; meses.forEach((m) => { t = r2(t + retirosMes(db, m).total); }); return t;
   }
-  // Estado: Anticipo = A - B - C; D = Anticipo - retiros a la fecha.
-  function estadoRetiros(db) {
-    const e = db.retEstado || {}, A = Number(e.A) || 0, B = Number(e.B) || 0, C = Number(e.C) || 0, ret = retirosAFecha(db);
+  // Estado: Anticipo = A - B - C; D = Anticipo - retiros del MES EN CURSO (ym = 'AAAA-MM'; sin ym usa el mes de hoy).
+  function estadoRetiros(db, ym) {
+    if (!ym) { const t = new Date(); ym = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0'); }
+    const e = db.retEstado || {}, A = Number(e.A) || 0, B = Number(e.B) || 0, C = Number(e.C) || 0, ret = retirosMes(db, ym).total;
     const anticipo = r2(A - B - C); return { anticipo, retiros: ret, D: r2(anticipo - ret) };
   }
   const CIERRE_MES = [['llssa', 'Saldo LLSSA'], ['pagosEf', 'Pagos efectivos'], ['mp', 'Mercado Pago'], ['transf', 'Transferencias'], ['cheques', 'Cheques'], ['afect', 'Afectaciones demoradas'], ['saldosCli', 'Saldos clientes'], ['conflicto', 'Mercadería en conflicto'], ['pesables', 'Pesables pendientes'], ['ajustesPend', 'Ajustes pendientes'], ['varios', 'Varios']];
@@ -1583,7 +1584,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 57;
+  const VERSION = 58;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
@@ -2840,9 +2841,9 @@ ${inp('lg-pa', 'Pagos afectados', fv(rec.pagosAfectado), 'data-lg="1"')}${coOk ?
   const ESTADO_CAMPOS = [['A', 'A · Total Flete acumulado'], ['B', 'B · Total Formu acumulado'], ['C', 'C · Total F. Garantía acumulado']];
   const vrCol = (n, okNeg) => (Math.abs(n) < 0.005 ? '#1B2B2A' : ((n < 0) === okNeg ? '#1E7A46' : '#B3261E'));
   function retEstadoHTML() {
-    const e = L.estadoRetiros(DB);
+    const e = L.estadoRetiros(DB, today().slice(0, 7));
     return `<div class="rline"><span>Anticipo (A − B − C)</span><b id="re-ant">${L.fmtAR(e.anticipo)}</b></div>
-<div class="rline big"><span>D · Estado (Anticipo − Retiros a la fecha)</span><b id="re-d" style="color:${e.D > 0.004 ? '#1E7A46' : e.D < -0.004 ? '#B3261E' : '#1B2B2A'}">${L.fmtAR(e.D)}</b></div>`;
+<div class="rline big"><span>D · Estado (Anticipo − Retiros del mes)</span><b id="re-d" style="color:${e.D > 0.004 ? '#1E7A46' : e.D < -0.004 ? '#B3261E' : '#1B2B2A'}">${L.fmtAR(e.D)}</b></div>`;
   }
   function retCierreResHTML() {
     const r = L.resultadoCierreMes(DB.retEstado.cierre);
@@ -3409,7 +3410,7 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
       const n = L.parseAR(t.value), v = isNaN(n) ? 0 : n;
       if (t.dataset.ret) DB.retEstado[t.dataset.ret] = v; else { DB.retEstado.cierre = DB.retEstado.cierre || {}; DB.retEstado.cierre[t.dataset.rc] = v; }
       const set = (id, h) => { const e = document.getElementById(id); if (e) e.innerHTML = h; };
-      if (t.dataset.ret) { const e = L.estadoRetiros(DB); set('re-ant', L.fmtAR(e.anticipo)); const d = document.getElementById('re-d'); if (d) { d.textContent = L.fmtAR(e.D); d.style.color = e.D > 0.004 ? '#1E7A46' : e.D < -0.004 ? '#B3261E' : '#1B2B2A'; } }
+      if (t.dataset.ret) { const e = L.estadoRetiros(DB, today().slice(0, 7)); set('re-ant', L.fmtAR(e.anticipo)); const d = document.getElementById('re-d'); if (d) { d.textContent = L.fmtAR(e.D); d.style.color = e.D > 0.004 ? '#1E7A46' : e.D < -0.004 ? '#B3261E' : '#1B2B2A'; } }
       else set('rc-box', retCierreResHTML());
       clearTimeout(S.retT); S.retT = setTimeout(() => { persist(); }, 400);
     }
