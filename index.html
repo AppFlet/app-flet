@@ -1584,7 +1584,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 58;
+  const VERSION = 59;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
@@ -2843,7 +2843,8 @@ ${inp('lg-pa', 'Pagos afectados', fv(rec.pagosAfectado), 'data-lg="1"')}${coOk ?
   function retEstadoHTML() {
     const e = L.estadoRetiros(DB, today().slice(0, 7));
     return `<div class="rline"><span>Anticipo (A − B − C)</span><b id="re-ant">${L.fmtAR(e.anticipo)}</b></div>
-<div class="rline big"><span>D · Estado (Anticipo − Retiros del mes)</span><b id="re-d" style="color:${e.D > 0.004 ? '#1E7A46' : e.D < -0.004 ? '#B3261E' : '#1B2B2A'}">${L.fmtAR(e.D)}</b></div>`;
+<div class="rline big"><span>D · Estado (Anticipo − Retiros del mes)</span><b id="re-d" style="color:${e.D > 0.004 ? '#1E7A46' : e.D < -0.004 ? '#B3261E' : '#1B2B2A'}">${L.fmtAR(e.D)}</b></div>
+<p style="margin:2px 0 6px;font-size:13px;color:#55625F"><b style="color:#B3261E">Negativo = falta</b> · <b style="color:#1E7A46">Positivo = sobra</b></p>`;
   }
   function retCierreResHTML() {
     const r = L.resultadoCierreMes(DB.retEstado.cierre);
