@@ -116,7 +116,7 @@ button,input{font:inherit}
 .lc3{position:absolute;left:0;top:0;transform-style:preserve-3d}
 .lcf{position:absolute;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden}
 @keyframes lic-giro{from{transform:translateY(0) scale(1.3) rotateX(-12deg) rotateY(0)}to{transform:translateY(0) scale(1.3) rotateX(-12deg) rotateY(360deg)}}
-.lic-num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:900 56px/1 system-ui,Arial,sans-serif;color:#0F4C4F;letter-spacing:1px}
+.lic-num{position:absolute;left:0;right:0;top:0;height:60%;display:flex;align-items:center;justify-content:center;font:900 56px/1 system-ui,Arial,sans-serif;color:#0F4C4F;letter-spacing:1px}
 .lic-franja{position:absolute;left:0;right:0;bottom:6px;height:10px;background:linear-gradient(#1E7A46 0 70%,#C62828 70% 100%)}
 .lic-marco{position:absolute;inset:0;border:3px solid #BFC7C9;box-sizing:border-box}
 .lic-vent,.lic-parabrisas{position:absolute;background:#9FD3DA;border-radius:3px}
@@ -185,6 +185,13 @@ html,body{overscroll-behavior-y:none}
 .btnrow .btn{font-size:13px;padding:0 2px}
 .foot .saldobtn{padding:4px 10px}
 .acts:not(:has(.acb)){display:none}
+
+.lic-num-t{height:36%;top:6%}
+.lic-rs{position:absolute;left:4px;right:4px;top:58%;text-align:center;font:800 15px/1.1 system-ui,Arial,sans-serif;color:#0F4C4F;letter-spacing:.3px;white-space:nowrap}
+.lic-pu{position:absolute;top:44%;bottom:20px;width:calc(50% - 6px);border:1.5px solid #B4BEBC;border-radius:2px;background:#EEF2F1;box-sizing:border-box}
+.lic-pu.l{left:4px}.lic-pu.r{right:4px}
+.lic-pu::after{content:'';position:absolute;top:34%;width:3px;height:16px;background:#4A5658;border-radius:2px}
+.lic-pu.l::after{right:4px}.lic-pu.r::after{left:4px}
 </style>
 </head>
 <body>
@@ -1152,7 +1159,7 @@ html,body{overscroll-behavior-y:none}
   // ======== AJUSTES (lo único que se cambia entre versiones) ========
   const LICENCIA_REQUERIDA = false;   // <- INTERRUPTOR
   const REPARTO_FIJO = '284';         // se usa solo cuando LICENCIA_REQUERIDA = false
-  const NEGOCIO_FIJO = '';            // nombre en la pantalla de inicio (versión propia). Puede quedar vacío.
+  const NEGOCIO_FIJO = 'Ricardo Sánchez'; // nombre en la pantalla de inicio y en los laterales del camión (versión propia)
   const WHATSAPP_NUMERO = '';         // opcional: número con código de país, sin + ni espacios. Vacío = elegir contacto.
   const DIAS_AVISO = 5;               // desde cuántos días antes aparece el aviso amarillo
   const SPLASH_MS = 4500;             // duración de la pantalla de inicio
@@ -1333,20 +1340,25 @@ html,body{overscroll-behavior-y:none}
     });
     return el;
   }
-  function construirCamion(reparto) {
-    const n = String(reparto || ''), fs = n.length <= 2 ? 72 : n.length === 3 ? 64 : 50;
+  function construirCamion(reparto, nombre) {
+    const n = String(reparto || ''), fs = n.length <= 2 ? 60 : n.length === 3 ? 52 : 42;
     const num = n ? '<span class="lic-num" style="font-size:' + fs + 'px">' + esc(n) + '</span>' : '';
     const franja = '<i class="lic-franja"></i><i class="lic-marco"></i>';
-    const fsT = n.length <= 2 ? 40 : n.length === 3 ? 30 : 24;
-    const numT = n ? '<span class="lic-num" style="font-size:' + fsT + 'px">' + esc(n) + '</span>' : '';
-    const trasera = numT + '<i class="lic-farol l"></i><i class="lic-farol r"></i>' + franja;
+    // nombre en los laterales: el tamaño de letra baja si el nombre es largo
+    const nm = String(nombre || '').trim().slice(0, 30), L = nm.length;
+    const fsN = L <= 14 ? 15 : L <= 18 ? 12.5 : L <= 24 ? 10 : 8.5;
+    const nomT = nm ? '<span class="lic-rs" style="font-size:' + fsN + 'px">' + esc(nm) + '</span>' : '';
+    const fsT = n.length <= 2 ? 34 : n.length === 3 ? 26 : 21;
+    const numT = n ? '<span class="lic-num lic-num-t" style="font-size:' + fsT + 'px">' + esc(n) + '</span>' : '';
+    // trasera: número arriba y dos puertas con manijas (las farolas van en el chasis, abajo)
+    const trasera = numT + '<i class="lic-pu l"></i><i class="lic-pu r"></i>' + franja;
     const esc3 = document.createElement('div'); esc3.className = 'lic-esc';
     // chasis
     esc3.appendChild(caja({ w: 232, h: 10, d: 50, x: -10, y: 35, z: 0, c: { pz: '#2A3234', nz: '#2A3234', px: '#2A3234', nx: '#2A3234', t: '#3A4446', b: '#1B2123' } }));
     // furgón blanco con el número de reparto
     esc3.appendChild(caja({ w: 156, h: 104, d: 78, x: -48, y: -22, z: 0,
       c: { pz: '#FFFFFF', nz: '#F3F6F5', px: '#E4E9E7', nx: '#E4E9E7', t: '#FBFCFC', b: '#9AA3A1' },
-      f: { pz: num + franja, nz: num + franja, nx: trasera } }));
+      f: { pz: num + nomT + franja, nz: num + nomT + franja, nx: trasera } }));
     // cabina corta
     esc3.appendChild(caja({ w: 62, h: 58, d: 78, x: 65, y: 1, z: 0,
       c: { pz: '#FFFFFF', nz: '#FFFFFF', px: '#F4F6F6', nx: '#E4E9E7', t: '#FFFFFF', b: '#122' },
@@ -1356,8 +1368,12 @@ html,body{overscroll-behavior-y:none}
     esc3.appendChild(caja({ w: 20, h: 30, d: 54, x: 40, y: -54, z: 0,
       c: { pz: '#B4BCBF', nz: '#B4BCBF', px: '#A7B0B3', nx: '#98A1A4', t: '#C6CDD0', b: '#7C8588' },
       f: { px: '<i class="lic-rejilla"></i><i class="lic-ventilador"></i>', pz: '<i class="lic-marco"></i>', nz: '<i class="lic-marco"></i>' } }));
-    // paragolpe trasero
-    esc3.appendChild(caja({ w: 8, h: 12, d: 82, x: -130, y: 24, z: 0, c: { pz: '#3A4446', nz: '#3A4446', px: '#4A5658', nx: '#4A5658', t: '#4A5658', b: '#1B2123' } }));
+    // farolas traseras: debajo del furgón, sobre el chasis y arriba del paragolpes
+    [-1, 1].forEach((sg) => {
+      esc3.appendChild(caja({ w: 3, h: 8, d: 15, x: -128, y: 35, z: sg * 26, c: { pz: '#E53935', nz: '#E53935', px: '#E53935', nx: '#E53935', t: '#FFB300', b: '#7A1C1C' } }));
+    });
+    // paragolpe trasero (más abajo, debajo de las farolas)
+    esc3.appendChild(caja({ w: 8, h: 10, d: 82, x: -130, y: 45, z: 0, c: { pz: '#3A4446', nz: '#3A4446', px: '#4A5658', nx: '#4A5658', t: '#4A5658', b: '#1B2123' } }));
     // paragolpe
     esc3.appendChild(caja({ w: 8, h: 12, d: 82, x: 99, y: 24, z: 0, c: { pz: '#3A4446', nz: '#3A4446', px: '#4A5658', nx: '#3A4446', t: '#4A5658', b: '#1B2123' } }));
     // espejos de camión: brazo + espejo grande + espejo convexo chico, a cada lado de la cabina
@@ -1378,7 +1394,7 @@ html,body{overscroll-behavior-y:none}
     sp.innerHTML = '<div class="lic-vista" role="img" aria-label="Camión de reparto ' + esc(rep) + '"><div class="lic-sombra"></div><div class="lic-escena"></div></div>' +
       '<div class="lic-tit">RENDICIÓN</div>' + (nom ? '<div class="lic-nom">' + esc(nom) + '</div>' : '') + (rep ? '<div class="lic-rep">Reparto ' + esc(rep) + '</div>' : '') +
       '<div class="lic-toque">Tocá para continuar</div>';
-    sp.querySelector('.lic-escena').appendChild(construirCamion(rep));
+    sp.querySelector('.lic-escena').appendChild(construirCamion(rep, nom));
     sp.style.display = 'flex';
     const cerrar = () => {
       if (E.splashHecho) return; E.splashHecho = true;
@@ -1591,7 +1607,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 63;
+  const VERSION = 64;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
