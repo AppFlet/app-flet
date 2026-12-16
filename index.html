@@ -188,9 +188,9 @@ html,body{overscroll-behavior-y:none}
 
 .lic-num-t{height:36%;top:6%}
 .lic-rs{position:absolute;left:4px;right:4px;top:58%;text-align:center;font:800 15px/1.1 system-ui,Arial,sans-serif;color:#0F4C4F;letter-spacing:.3px;white-space:nowrap}
-.lic-pu{position:absolute;top:44%;bottom:20px;width:calc(50% - 6px);border:1.5px solid #B4BEBC;border-radius:2px;background:#EEF2F1;box-sizing:border-box}
+.lic-pu{position:absolute;top:5px;bottom:20px;width:calc(50% - 6px);border:1.5px solid #B4BEBC;border-radius:2px;background:#EEF2F1;box-sizing:border-box}
 .lic-pu.l{left:4px}.lic-pu.r{right:4px}
-.lic-pu::after{content:'';position:absolute;top:34%;width:3px;height:16px;background:#4A5658;border-radius:2px}
+.lic-pu::after{content:'';position:absolute;top:52%;width:3px;height:16px;background:#4A5658;border-radius:2px}
 .lic-pu.l::after{right:4px}.lic-pu.r::after{left:4px}
 </style>
 </head>
@@ -1350,8 +1350,8 @@ html,body{overscroll-behavior-y:none}
     const nomT = nm ? '<span class="lic-rs" style="font-size:' + fsN + 'px">' + esc(nm) + '</span>' : '';
     const fsT = n.length <= 2 ? 34 : n.length === 3 ? 26 : 21;
     const numT = n ? '<span class="lic-num lic-num-t" style="font-size:' + fsT + 'px">' + esc(n) + '</span>' : '';
-    // trasera: número arriba y dos puertas con manijas (las farolas van en el chasis, abajo)
-    const trasera = numT + '<i class="lic-pu l"></i><i class="lic-pu r"></i>' + franja;
+    // trasera: dos hojas de arriba a abajo con manijas, y el número arriba (las farolas van en el chasis, abajo)
+    const trasera = '<i class="lic-pu l"></i><i class="lic-pu r"></i>' + numT + franja;
     const esc3 = document.createElement('div'); esc3.className = 'lic-esc';
     // chasis
     esc3.appendChild(caja({ w: 232, h: 10, d: 50, x: -10, y: 35, z: 0, c: { pz: '#2A3234', nz: '#2A3234', px: '#2A3234', nx: '#2A3234', t: '#3A4446', b: '#1B2123' } }));
@@ -1607,7 +1607,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 64;
+  const VERSION = 65;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
