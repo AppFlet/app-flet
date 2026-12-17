@@ -192,6 +192,10 @@ html,body{overscroll-behavior-y:none}
 .lic-pu.l{left:4px}.lic-pu.r{right:4px}
 .lic-pu::after{content:'';position:absolute;top:52%;width:3px;height:16px;background:#4A5658;border-radius:2px}
 .lic-pu.l::after{right:4px}.lic-pu.r::after{left:4px}
+
+.fcol{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fx{font-size:13px}.fx summary{cursor:pointer;color:#0F4C4F;font-weight:700;padding:2px 0;list-style:none}.fx summary::before{content:'▾ '}.fx[open] summary::before{content:'▴ '}
+.fx input{width:100%;height:40px;font-size:16px;border:1px solid #B8C8C5;border-radius:10px;padding:0 8px;box-sizing:border-box;text-align:right}
 </style>
 </head>
 <body>
@@ -333,7 +337,7 @@ html,body{overscroll-behavior-y:none}
       dias.forEach((d) => { const m = d.slice(0, 7); db.retirosArch[m] = r2((db.retirosArch[m] || 0) + retiroDia(db, d, ids).total); });
     }
     db.baseSemana = Object.assign({}, db.baseSemana, { desde: corte, arqueo: ar.g, arqueo1: ar.c1, arqueo2: ar.c2, logistica: lg, cerradaEl: new Date().toISOString() });
-    for (const k of ['allTxns', 'arqueo', 'logisticaTxns']) for (const d of Object.keys(db[k] || {})) if (d < corte) delete db[k][d];
+    for (const k of ['allTxns', 'arqueo', 'logisticaTxns', 'facturas']) for (const d of Object.keys(db[k] || {})) if (d < corte) delete db[k][d];
     if (db.undo && db.undo.fecha < corte) delete db.undo;
     return db;
   }
@@ -1607,7 +1611,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 65;
+  const VERSION = 67;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
@@ -1763,6 +1767,14 @@ html,body{overscroll-behavior-y:none}
   }
 
   function dayTotals() { return L.totalesDia(DB, S.fecha); }
+  // Número de factura (hasta 6 dígitos) por cliente y día. Se guarda aparte: no interviene en saldos.
+  const factDe = (f, id) => String(((DB.facturas || {})[f] || {})[id] || '');
+  function setFact(f, id, v) {
+    v = String(v || '').replace(/\D/g, '').slice(0, 6);
+    DB.facturas = DB.facturas || {};
+    if (v) (DB.facturas[f] = DB.facturas[f] || {})[id] = v;
+    else if (DB.facturas[f]) { delete DB.facturas[f][id]; if (!Object.keys(DB.facturas[f]).length) delete DB.facturas[f]; }
+  }
   function cobrado(t) { return L.r2(t.efectivo1 + t.efectivo2 + t.mercadopago + t.transferencia); }
 
   function rowHTML(c) {
@@ -1770,13 +1782,15 @@ html,body{overscroll-behavior-y:none}
     const antes = L.saldoHasta(DB, c.id, f, false);
     const nuevo = L.r2(antes + L.mov(t));
     if (S.open === c.id || S.todos) {
+      const lockC = diaBloqueado(f) || comprasBloq(f), fv = factDe(f, c.id);
+      const factHTML = `<details class="fx"${fv ? ' open' : ''}><summary>${fv ? 'Factura Nº' : 'Factura'}</summary><input type="text" inputmode="numeric" data-fact="${c.id}" placeholder="Nº factura" aria-label="Número de factura (hasta 6 dígitos)" value="${esc(fv)}"${lockC ? ' disabled' : ''}></details>`;
       const fld = (k, lab0, bold) => { const lab = (k === 'efectivo1' || k === 'efectivo2') && micOk() && !diaBloqueado(f) ? lab0.replace('Efectivo', 'Efec.') : lab0; return `<label class="f${(k === 'efectivo1' || k === 'efectivo2') && micOk() && !diaBloqueado(f) ? ' hasmic' : ''}">${lab}${(k === 'efectivo1' || k === 'efectivo2') && micOk() && !diaBloqueado(f) ? `<button type="button" class="micb" data-a="mic-cli" data-v="${c.id}|${k}" aria-label="Dictar importe">🎤</button>` : ''}<input type="text" inputmode="decimal" data-k="${k}" data-id="${c.id}" class="${t && t[k] ? 'has' : ''}" placeholder="0,00" value="${t && t[k] ? L.fmtAR(t[k]) : ''}"${diaBloqueado(f) || (k === 'compra' && comprasBloq(f)) ? ' disabled' : ''}></label>`; };
       return `<section class="card open" aria-label="${esc(c.name)}"><button class="crow" data-a="close"><span class="n">${esc(c.name)}</span><span class="s" style="margin:0">Saldo anterior ${L.fmtAR(antes)}${S.todos ? '' : ' · cerrar ▲'}</span></button>
-<div class="grid">${fld('compra', 'Compra')}${fld('efectivo1', 'Efectivo COB 1')}${fld('efectivo2', 'Efectivo COB 2')}${fld('mercadopago', 'MercadoPago')}${fld('transferencia', 'Transferencia')}${fld('ajuste', 'Ajuste (+ / −)')}</div>
+<div class="grid"><div class="fcol">${fld('compra', 'Compra')}${factHTML}</div>${fld('efectivo1', 'Efectivo COB 1')}${fld('efectivo2', 'Efectivo COB 2')}${fld('mercadopago', 'MercadoPago')}${fld('transferencia', 'Transferencia')}${fld('ajuste', 'Ajuste (+ / −)')}</div>
 <div class="new"><span class="a">Saldo nuevo</span><span class="b ${cls(nuevo)}" id="new-${c.id}">${L.fmtAR(nuevo)}</span></div></section>`;
     }
     const pag = t ? L.r2(t.efectivo1 + t.efectivo2 + t.mercadopago + t.transferencia) : 0;
-    const sub = t ? `Compra ${L.fmtAR(t.compra)} · Pagos ${L.fmtAR(pag)}${t.ajuste ? ' · Ajuste ' + L.fmtAR(t.ajuste) : ''}` : 'Sin movimientos hoy';
+    const sub = t ? `Compra ${L.fmtAR(t.compra)} · Pagos ${L.fmtAR(pag)}${t.ajuste ? ' · Ajuste ' + L.fmtAR(t.ajuste) : ''}${factDe(f, c.id) ? ' · Fact. ' + factDe(f, c.id) : ''}` : 'Sin movimientos hoy';
     return `<div class="card"><button class="crow" data-a="open" data-v="${c.id}"><span><span class="n">${esc(c.name)}</span><span class="s">${esc(sub)}</span></span><span class="sal ${cls(nuevo)}">${L.fmtAR(nuevo)}</span></button></div>`;
   }
 
@@ -2326,7 +2340,7 @@ ${row('archivar', 'Limpiar historial viejo', 'Si la app se pone lenta: borra dí
     for (const d of Object.keys(DB.allTxns).sort()) {
       const t = DB.allTxns[d][id]; if (!t) continue;
       s = L.r2(s + L.mov(t));
-      out.push({ d, compra: t.compra || 0, pago: L.r2((t.efectivo1 || 0) + (t.efectivo2 || 0) + (t.mercadopago || 0) + (t.transferencia || 0)), aj: t.ajuste || 0, saldo: s });
+      out.push({ d, compra: t.compra || 0, pago: L.r2((t.efectivo1 || 0) + (t.efectivo2 || 0) + (t.mercadopago || 0) + (t.transferencia || 0)), aj: t.ajuste || 0, fa: factDe(d, id), saldo: s });
     }
     return out.reverse();
   }
@@ -2530,10 +2544,10 @@ function salida(o) { return ContentService.createTextOutput(JSON.stringify(o)).s
     if (!S.selCli) return subHeader('Historial') + `<div class="search"><input id="hq" type="search" placeholder="Buscar cliente" aria-label="Buscar cliente" value="${esc(S.hq)}"></div><div class="body" id="list2">${histListHTML()}</div>` + nav();
     const c = DB.clients.find((x) => x.id === S.selCli); if (!c) { S.selCli = null; return viewHistorial(); }
     const sa = L.saldoHasta(DB, c.id, '9999-12-31', true);
-    const rows = histRows(c.id).map((r) => `<div class="hrow"><span><b>${fechaCorta(r.d)}</b>${r.aj ? `<small>Ajuste ${L.fmtAR(r.aj)}</small>` : ''}</span><span>${L.fmtAR(r.compra)}</span><span class="neg">${L.fmtAR(r.pago)}</span><b class="${cls(r.saldo)}">${L.fmtAR(r.saldo)}</b></div>`).join('');
+    const rows = histRows(c.id).map((r) => `<div class="hrow"><span><b>${fechaCorta(r.d)}</b>${r.aj ? `<small>Ajuste ${L.fmtAR(r.aj)}</small>` : ''}${r.fa ? `<small>Fact. ${esc(r.fa)}</small>` : ''}</span><span>${L.fmtAR(r.compra)}</span><span class="neg">${L.fmtAR(r.pago)}</span><b class="${cls(r.saldo)}">${L.fmtAR(r.saldo)}</b></div>`).join('');
     const mm = mesesConMov(c.id), mact = today().slice(0, 7), mmv = mm.includes(mact) ? mm : [mact].concat(mm), sel = mmv.includes(S.histMes) ? S.histMes : mact;
     return subHeader(esc(c.name)) + `<div class="body"><div class="card" style="display:flex;justify-content:space-between"><span>Saldo actual</span><b class="sal ${cls(sa)}">${L.fmtAR(sa)}</b></div>
-<div class="card" style="display:flex;gap:8px;align-items:center"><select id="hist-mes" aria-label="Mes del PDF" style="flex:1;height:44px;font-size:15px;border:1px solid #B8C8C5;border-radius:10px;padding:0 8px">${mmv.map((m) => `<option value="${m}"${m === sel ? ' selected' : ''}>Mes del PDF: ${esc(mesNombre(m))}</option>`).join('')}</select><button class="btn green" data-a="hist-pdf" style="flex:0 0 auto;padding:0 14px;height:44px">⬇ Descargar PDF</button></div>
+<div class="card" style="display:flex;gap:8px;align-items:center"><select id="hist-mes" aria-label="Mes del PDF" style="flex:1 1 0;min-width:0;height:44px;font-size:15px;border:1px solid #B8C8C5;border-radius:10px;padding:0 8px">${mmv.map((m) => `<option value="${m}"${m === sel ? ' selected' : ''}>PDF de ${esc(mesNombre(m))}</option>`).join('')}</select><button class="btn green" data-a="hist-pdf" style="flex:0 0 auto;padding:0 12px;height:44px;white-space:nowrap">⬇ PDF</button></div>
 <div class="card" style="padding:0;overflow:hidden"><div class="hrow hh"><span>Día</span><span>Compra</span><span>Pagó</span><span>Saldo</span></div>${rows || '<div class="empty">Sin movimientos todavía.</div>'}<div class="hrow"><span><b>${c.saldoDesde ? 'Antes del ' + fechaCorta(c.saldoDesde) : 'Inicio'}</b></span><span></span><span></span><b>${L.fmtAR(c.saldoInicial)}</b></div></div></div>` + nav();
   }
 
@@ -2708,7 +2722,7 @@ ${nuevo ? '' : `<button class="btn ${c.active === false ? 'ghost' : 'red'}" data
       onOk: async () => { const x = await compartir(nombre, blob); if (x === 'ok') toast('Listo, enviado.', 3000); else if (x === 'no') toast('Este celular no abre el menú. Mandalo desde WhatsApp → 📎 → Documento.', 6000); } };
     render(); return true;
   }
-  const datosCompletos = () => ({ exportedAt: new Date().toISOString(), clients: DB.clients, allTxns: DB.allTxns, arqueo: DB.arqueo, logisticaTxns: DB.logisticaTxns, baseSemana: DB.baseSemana, notas: DB.notas, retirosArch: DB.retirosArch, retEstado: DB.retEstado, estCompras: DB.estCompras, comprasConf: DB.comprasConf || {}, reubic: DB.reubic || {}, envios: DB.envios || {}, control: DB.control || { partes: [], cc: [] } });
+  const datosCompletos = () => ({ exportedAt: new Date().toISOString(), clients: DB.clients, allTxns: DB.allTxns, arqueo: DB.arqueo, logisticaTxns: DB.logisticaTxns, baseSemana: DB.baseSemana, notas: DB.notas, retirosArch: DB.retirosArch, retEstado: DB.retEstado, estCompras: DB.estCompras, comprasConf: DB.comprasConf || {}, reubic: DB.reubic || {}, envios: DB.envios || {}, facturas: DB.facturas || {}, control: DB.control || { partes: [], cc: [] } });
   function marcarRespaldo() {
     DB.config.respaldo = Date.now();
     try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) {}
@@ -2754,7 +2768,7 @@ ${nuevo ? '' : `<button class="btn ${c.active === false ? 'ghost' : 'red'}" data
         title: '¿Restaurar este respaldo?', ok: 'RESTAURAR', danger: true,
         text: `Trae <b>${o.clients.length} clientes</b> y <b>${dias} días</b>${o.exportedAt ? ' (hecho el ' + esc(o.exportedAt.slice(0, 10)) + ')' : ''}.<br><br><b>Reemplaza todo lo que hay ahora en este celular.</b>${aviso}`,
         onOk: () => {
-          DB = Object.assign(blank(), { clients: o.clients, allTxns: o.allTxns, arqueo: o.arqueo || {}, logisticaTxns: o.logisticaTxns || {}, baseSemana: o.baseSemana || blank().baseSemana, notas: o.notas || [], retirosArch: o.retirosArch || {}, retEstado: o.retEstado || blank().retEstado, estCompras: o.estCompras || blank().estCompras, comprasConf: o.comprasConf || {}, reubic: o.reubic || {}, envios: o.envios || {}, control: o.control && o.control.partes ? o.control : { partes: [], cc: [] }, config: DB.config });
+          DB = Object.assign(blank(), { clients: o.clients, allTxns: o.allTxns, arqueo: o.arqueo || {}, logisticaTxns: o.logisticaTxns || {}, baseSemana: o.baseSemana || blank().baseSemana, notas: o.notas || [], retirosArch: o.retirosArch || {}, retEstado: o.retEstado || blank().retEstado, estCompras: o.estCompras || blank().estCompras, comprasConf: o.comprasConf || {}, reubic: o.reubic || {}, envios: o.envios || {}, facturas: o.facturas || {}, control: o.control && o.control.partes ? o.control : { partes: [], cc: [] }, config: DB.config });
           if (persist()) toast('Respaldo efectuado', 3000);
         }
       };
@@ -2956,6 +2970,7 @@ ${un ? '<button class="btn" data-a="p-saldos" style="width:100%">ENVIAR DATOS</b
   function enviarCierre(motivo) {
     const f = S.fecha, c = L.armarCierre(DB, f, S.name), pend = cambiosPend(f);
     if (DB.envios && DB.envios[f]) { c.cambios = pend.df; c.reubic = pend.reub; c.motivo = motivo || ''; }
+    if (DB.facturas && DB.facturas[f]) c.facturas = DB.facturas[f];
     const aut = (DB.autLog || []).filter((x) => x.fecha === f); if (aut.length) c.destrabes = aut.slice(-12);
     const nom = 'cierre-' + f + '-' + (S.name || 'equipo').replace(/[^\wÁÉÍÓÚÑáéíóúñ-]/g, '') + '.json';
     DB.envios = DB.envios || {}; DB.envios[f] = { el: new Date().toISOString(), dia: c.dia }; persist(); render();
@@ -3019,7 +3034,7 @@ ${un ? '<button class="btn" data-a="p-saldos" style="width:100%">ENVIAR DATOS</b
       const hay = camb.length || p.agregados.length || p.completados.length || p.arqueo === 'agregado' || p.logistica === 'agregado' || p.arqueo === 'completado' || p.logistica === 'completado';
       S.modal = { title: camb.length || reub.length ? 'Cierre con cambios' : '¿Sumar este cierre?', ok: hay ? (camb.length ? 'APLICAR' : 'SUMAR') : 'ENTENDIDO', danger: false,
         text: `Cierre del <b>${esc(fechaLarga(c.fecha))}</b> mandado por <b>${esc(c.de || '?')}</b>.${cambTxt}${destTxt}<br><br>Se agregan <b>${p.agregados.length}</b> clientes${p.arqueo === 'agregado' ? ' + arqueo' : ''}${p.logistica === 'agregado' ? ' + logística' : ''}.${p.completados.length || p.arqueo === 'completado' || p.logistica === 'completado' ? `<br>Se completan datos que faltaban en <b>${p.completados.length}</b> clientes${p.arqueo === 'completado' ? ' + arqueo' : ''}${p.logistica === 'completado' ? ' + logística' : ''}.` : ''}<br>Ya estaban iguales: ${p.iguales.length}.${lst('Ya tenían otro dato (queda lo tuyo)', p.conflictos)}${p.arqueo === 'conflicto' ? '<br>El arqueo ya tenía otro dato (queda el tuyo).' : ''}${p.logistica === 'conflicto' ? '<br>La logística ya tenía otro dato (queda la tuya).' : ''}${lst('Clientes que no existen acá (no se suman)', p.desconocidos)}`,
-        onOk: () => { if (!hay) return; L.sumarCierre(DB, c, true); L.aplicarCambios(DB, c.fecha, camb); S.fecha = c.fecha; if (persist()) toast('Cierre sumado', 3500); } };
+        onOk: () => { if (!hay) return; L.sumarCierre(DB, c, true); L.aplicarCambios(DB, c.fecha, camb); if (c.facturas && typeof c.facturas === 'object') Object.keys(c.facturas).forEach((id) => { if (!factDe(c.fecha, id)) setFact(c.fecha, id, c.facturas[id]); }); S.fecha = c.fecha; if (persist()) toast('Cierre sumado', 3500); } };
       render();
     }
   }
@@ -3456,6 +3471,7 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
     const t = e.target;
     if (t.id === 'name') { S.name = t.value; localStorage.setItem(NAMEKEY, S.name); }
     else if (t.id === 'q') { S.q = t.value; e2x(); refreshList(); }
+    else if (t.dataset && t.dataset.fact) { const v = t.value.replace(/\D/g, '').slice(0, 6); if (v !== t.value) t.value = v; }
     else if (t.id === 'ct-cod' || t.id === 'ct-cerrar-cod') { const el = document.getElementById(t.id === 'ct-cod' ? 'ct-pista' : 'ct-pista2'); if (el) el.innerHTML = ctlPista(t.value); }
     else if (t.dataset && t.dataset.k && !diaBloqueado(S.fecha)) { // vista en vivo de saldos y totales mientras se escribe (se guarda al terminar de editar el campo)
       const n = L.parseAR(t.value); if (isNaN(n)) return;
@@ -3495,6 +3511,10 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
 
   app.addEventListener('change', (e) => {
     const t = e.target;
+    if (t.dataset && t.dataset.fact) {
+      if (diaBloqueado(S.fecha) || comprasBloq(S.fecha)) { t.value = factDe(S.fecha, t.dataset.fact); return toast('Para cambiar la factura, el titular tiene que tocar DESTRABAR DÍA.', 3500); }
+      setFact(S.fecha, t.dataset.fact, t.value); persist(); return;
+    }
     if (t.dataset && (t.dataset.ret || t.dataset.rc)) { persist(); return; }
     if (t.id === 'ct-file' && t.files && t.files.length) {
       const fs = Array.from(t.files), objs = []; let falt = fs.length;
