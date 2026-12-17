@@ -705,7 +705,9 @@ html,body{overscroll-behavior-y:none}
     return { filas, total: saldoTotal(db, fecha, true) };
   }
   function pdfSaldos(filas, total, titulo, subtitulo) {
-    const PH = 842, PW = 595, MX = 40, LH = 15, TOP = 108, BOT = 60, CW = 6; // Courier 10pt = 6pt por letra
+    const PH = 842, PW = 595, MX = 40, LH = 18, TOP = 108, BOT = 60, CW = 6; // Courier 10pt = 6pt por letra
+    // Columnas: CLIENTE (24 letras) | SALDO pegado al nombre | recuadro en blanco para escribir a mano (9 dígitos)
+    const XS = MX + 3 + 24 * CW + 12 * CW + 6, BX = XS + 14, BW = 120, XR = BX + BW + 2; // XS = borde derecho del saldo; BX/BW = recuadro
     const porPag = Math.floor((PH - TOP - BOT) / LH) - 1;
     const paginas = []; for (let i = 0; i < filas.length || i === 0; i += porPag) paginas.push(filas.slice(i, i + porPag));
     const lat = (s) => { let o = ''; for (const ch of String(s)) { const c = ch.codePointAt(0); o += c < 256 ? ch : '?'; } return o; };
@@ -717,13 +719,14 @@ html,body{overscroll-behavior-y:none}
     const kids = [];
     paginas.forEach((fl, n) => {
       let c = txt(MX, PH - 50, titulo, true, 15) + txt(MX, PH - 68, subtitulo, false, 10);
-      c += txt(MX, PH - TOP + 14, 'CLIENTE', true, 10) + der(PW - MX, PH - TOP + 14, 'SALDO', true, 10) + '0.2 w ' + MX + ' ' + (PH - TOP + 8) + ' m ' + (PW - MX) + ' ' + (PH - TOP + 8) + ' l S\n';
+      c += txt(MX, PH - TOP + 14, 'CLIENTE', true, 10) + der(XS, PH - TOP + 14, 'SALDO', true, 10) + '0.2 w ' + MX + ' ' + (PH - TOP + 8) + ' m ' + XR + ' ' + (PH - TOP + 8) + ' l S\n';
       fl.forEach((f, i) => {
         const y = PH - TOP - i * LH - 4;
-        if (i % 2 === 0) c += '0.94 g ' + MX + ' ' + (y - 4) + ' ' + (PW - 2 * MX) + ' ' + LH + ' re f 0 g\n';
-        c += txt(MX + 3, y, lat(f.nombre).slice(0, 46), false, 10) + der(PW - MX - 3, y, num(f.saldo), false, 10);
+        if (i % 2 === 0) c += '0.94 g ' + MX + ' ' + (y - 5) + ' ' + (XR - MX) + ' ' + LH + ' re f 0 g\n';
+        c += '1 g ' + BX + ' ' + (y - 4) + ' ' + BW + ' ' + (LH - 2) + ' re f 0 g 0.4 w ' + BX + ' ' + (y - 4) + ' ' + BW + ' ' + (LH - 2) + ' re S\n';
+        c += txt(MX + 3, y, lat(f.nombre).slice(0, 24), false, 10) + der(XS, y, num(f.saldo), false, 10);
       });
-      if (n === paginas.length - 1) { const y = PH - TOP - fl.length * LH - 10; c += '0.6 w ' + MX + ' ' + (y + 12) + ' m ' + (PW - MX) + ' ' + (y + 12) + ' l S\n' + txt(MX + 3, y, 'TOTAL (' + filas.length + ' clientes)', true, 10) + der(PW - MX - 3, y, num(total), true, 10); }
+      if (n === paginas.length - 1) { const y = PH - TOP - fl.length * LH - 10; c += '0.6 w ' + MX + ' ' + (y + 12) + ' m ' + XR + ' ' + (y + 12) + ' l S\n' + txt(MX + 3, y, 'TOTAL (' + filas.length + ' clientes)', true, 10) + der(XS, y, num(total), true, 10); }
       c += txt(PW / 2 - 40, 30, 'Página ' + (n + 1) + ' de ' + paginas.length, false, 9);
       objs.push(c);
     });
@@ -1611,7 +1614,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 67;
+  const VERSION = 69;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
