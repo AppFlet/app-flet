@@ -1623,7 +1623,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 71;
+  const VERSION = 72;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
@@ -2527,6 +2527,10 @@ ${row('archivar', 'Limpiar historial viejo', 'Si la app se pone lenta: borra dí
     const { cv, g } = nuevoLienzo(W, H); let y = 40; g.textAlign = 'left';
     g.fillStyle = '#0F172A'; g.font = '800 34px ' + FUENTE; g.fillText('DIFERENCIAS POR COBRADOR', P, y + 30); y += 46;
     g.fillStyle = GRIS; g.font = '500 22px ' + FUENTE; g.fillText((f === 'ambos' ? 'COB 1 y COB 2' : 'COB ' + f) + ' · efectivo cobrado − efectivo depositado', P, y + 24); y += 56;
+    const tarj = (n, v, x, w) => { g.fillStyle = '#F8FAFC'; g.rr(x, y, w, 130, 18); g.fill(); g.strokeStyle = '#E2E8F0'; g.lineWidth = 2; g.stroke(); g.fillStyle = GRIS; g.font = '700 22px ' + FUENTE; g.textAlign = 'left'; g.fillText('ACUMULADO COB ' + n, x + 22, y + 42); g.fillStyle = fsCol(v); g.font = '700 36px ' + MONO; g.fillText(fsTxt(v), x + 22, y + 98); };
+    const aw = two ? (W - 2 * P - 20) / 2 : W - 2 * P;
+    if (two) { tarj(1, ult ? ult.a1 : d.base.c1, P, aw); tarj(2, ult ? ult.a2 : d.base.c2, P + aw + 20, aw); } else tarj(f, f === '1' ? (ult ? ult.a1 : d.base.c1) : (ult ? ult.a2 : d.base.c2), P, aw);
+    y += 130 + 26;
     const cx = two ? [P, W - P - 330, W - P] : [P, W - P]; // columnas: fecha | valores alineados a la derecha
     g.fillStyle = '#E2E8F0'; g.rr(P, y, W - 2 * P, 48, 10); g.fill(); g.fillStyle = '#334155'; g.font = '700 22px ' + FUENTE;
     g.fillText('Fecha', P + 16, y + 32); g.textAlign = 'right';
@@ -2542,10 +2546,6 @@ ${row('archivar', 'Limpiar historial viejo', 'Si la app se pone lenta: borra dí
     });
     if (!filas.length) { g.fillStyle = '#94A3B8'; g.font = '500 24px ' + FUENTE; g.textAlign = 'center'; g.fillText('Todavía no hay arqueos', W / 2, y + 34); y += RH; }
     y += 30; g.textAlign = 'left';
-    const tarj = (n, v, x, w) => { g.fillStyle = '#F8FAFC'; g.rr(x, y, w, 130, 18); g.fill(); g.strokeStyle = '#E2E8F0'; g.lineWidth = 2; g.stroke(); g.fillStyle = GRIS; g.font = '700 22px ' + FUENTE; g.textAlign = 'left'; g.fillText('ACUMULADO COB ' + n, x + 22, y + 42); g.fillStyle = fsCol(v); g.font = '700 36px ' + MONO; g.fillText(fsTxt(v), x + 22, y + 98); };
-    const aw = two ? (W - 2 * P - 20) / 2 : W - 2 * P;
-    if (two) { tarj(1, ult ? ult.a1 : d.base.c1, P, aw); tarj(2, ult ? ult.a2 : d.base.c2, P + aw + 20, aw); } else tarj(f, f === '1' ? (ult ? ult.a1 : d.base.c1) : (ult ? ult.a2 : d.base.c2), P, aw);
-    y += 130 + 30;
     if (d.desde) {
       g.fillStyle = '#FFF9E6'; g.rr(P, y, W - 2 * P, 200, 18); g.fill(); g.strokeStyle = '#E8B84A'; g.lineWidth = 2; g.stroke();
       g.fillStyle = '#7A3E00'; g.font = '700 24px ' + FUENTE; g.textAlign = 'left'; g.fillText('Antes del ' + d.desde.slice(8, 10) + '/' + d.desde.slice(5, 7) + '/' + d.desde.slice(0, 4) + ' (días ya limpiados)', P + 22, y + 46);
@@ -3049,8 +3049,8 @@ ${ref ? `<div class="banner" style="margin:0"><b>Cierre de referencia del ${esc(
     return subHeader('Diferencias por cobrador') + `<div class="body">
 <div class="search" style="padding:0">${tab('ambos', 'AMBOS')}${tab('1', 'COB 1')}${tab('2', 'COB 2')}</div>
 <p class="arsub">Diferencia = efectivo cobrado − efectivo depositado. <span style="color:${ROJO}">Falta</span>: falta depositar. <span style="color:${VERDE}">Sobra</span>: se depositó de más.</p>
-${fl || '<div class="empty">Todavía no hay arqueos.</div>'}
 <div style="display:flex;gap:8px">${two ? tarj(1, a1) + tarj(2, a2) : tarj(f, f === '1' ? a1 : a2)}</div>
+${fl || '<div class="empty">Todavía no hay arqueos.</div>'}
 ${d.desde ? `<div class="card" style="background:#FFF9E6;border:2px dashed #E8B84A"><b style="color:#7A3E00">Antes del ${ff} (días ya limpiados)</b>${two || f === '1' ? `<div class="rline"><span>COB 1</span>${val(d.base.c1)}</div>` : ''}${two || f === '2' ? `<div class="rline"><span>COB 2</span>${val(d.base.c2)}</div>` : ''}<p class="arsub" style="margin:6px 0 0">Desde el ${esc(ff.slice(0, 5))} se ven día por día, con el acumulado que sigue sumando. Para días anteriores, usá el respaldo que se descargó al limpiar.</p></div>` : ''}
 <button class="btn green" data-a="dcf-pdf" style="width:100%">DESCARGAR PDF</button></div>` + nav();
   }
