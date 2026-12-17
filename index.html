@@ -71,7 +71,7 @@ button,input{font:inherit}
 .stub b{font-size:18px;color:#1B2B2A}
 .mrow{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:60px;background:#fff;border:1px solid #DCE3E1;border-radius:14px;padding:10px 14px;text-align:left;color:inherit}
 .mrow b{display:block;font-size:16px}.mrow small{display:block;font-size:12px;color:#55625F;margin-top:2px}
-.hrow{display:grid;grid-template-columns:52px 1fr 1fr 1fr;gap:6px;padding:11px 12px;border-top:1px solid #E7ECEA;font-size:13px;text-align:right;align-items:start}
+.hrow{display:grid;grid-template-columns:84px 1fr 1fr 1fr;gap:6px;padding:11px 12px;border-top:1px solid #E7ECEA;font-size:13px;text-align:right;align-items:start}
 .hrow>span:first-child{text-align:left}.hrow small{display:block;font-size:11px;color:#55625F;font-weight:400}
 .hrow.hh{background:#E3F0EE;font-weight:800;color:#0F4C4F;border-top:0;font-size:12px}
 .hrow .neg{color:#1E7A46}
@@ -196,6 +196,15 @@ html,body{overscroll-behavior-y:none}
 .fcol{display:flex;flex-direction:column;gap:4px;min-width:0}
 .fx{font-size:13px}.fx summary{cursor:pointer;color:#0F4C4F;font-weight:700;padding:2px 0;list-style:none}.fx summary::before{content:'▾ '}.fx[open] summary::before{content:'▴ '}
 .fx input{width:100%;height:40px;font-size:16px;border:1px solid #B8C8C5;border-radius:10px;padding:0 8px;box-sizing:border-box;text-align:right}
+
+.hrow .hfa{display:block;border:0;background:none;padding:3px 0;margin:0;font-size:11px;color:#0F4C4F;font-weight:700;text-align:left;text-decoration:underline}
+
+.fx input[data-tr]{margin-top:4px;height:38px;text-align:left}
+.fbtn{margin-top:6px;width:100%;display:flex;align-items:center;justify-content:center;font-size:12.5px;padding:0 4px;min-height:36px}.fbtn.off,.btn.off{opacity:.4;pointer-events:none}
+.vis{position:fixed;inset:0;z-index:2500;background:#0A1414;display:flex;flex-direction:column}
+.vis-top{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;color:#fff;font-size:15px}.vis-top button{background:none;border:0;color:#fff;font-size:26px;padding:0 8px}
+.vis-img{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:auto}.vis-img img{max-width:100%;max-height:100%;object-fit:contain}
+.vis-bot{display:flex;gap:10px;padding:12px 14px calc(12px + env(safe-area-inset-bottom))}.vis-bot button{flex:1;height:48px;border-radius:12px;border:0;font-size:18px;font-weight:800;background:#1B6468;color:#fff}.vis-bot button:disabled{opacity:.35}.vis-bot .vis-del{background:#B3261E;font-size:15px}
 </style>
 </head>
 <body>
@@ -337,7 +346,7 @@ html,body{overscroll-behavior-y:none}
       dias.forEach((d) => { const m = d.slice(0, 7); db.retirosArch[m] = r2((db.retirosArch[m] || 0) + retiroDia(db, d, ids).total); });
     }
     db.baseSemana = Object.assign({}, db.baseSemana, { desde: corte, arqueo: ar.g, arqueo1: ar.c1, arqueo2: ar.c2, logistica: lg, cerradaEl: new Date().toISOString() });
-    for (const k of ['allTxns', 'arqueo', 'logisticaTxns', 'facturas']) for (const d of Object.keys(db[k] || {})) if (d < corte) delete db[k][d];
+    for (const k of ['allTxns', 'arqueo', 'logisticaTxns', 'facturas', 'transf']) for (const d of Object.keys(db[k] || {})) if (d < corte) delete db[k][d];
     if (db.undo && db.undo.fecha < corte) delete db.undo;
     return db;
   }
@@ -1614,7 +1623,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 69;
+  const VERSION = 71;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
@@ -1778,6 +1787,86 @@ html,body{overscroll-behavior-y:none}
     if (v) (DB.facturas[f] = DB.facturas[f] || {})[id] = v;
     else if (DB.facturas[f]) { delete DB.facturas[f][id]; if (!Object.keys(DB.facturas[f]).length) delete DB.facturas[f]; }
   }
+  // ---------- Comprobantes (fotos) y datos de transferencia ----------
+  // Las fotos van en IndexedDB (no entran en localStorage). En DB.fotosIdx queda solo el índice: { fecha: { clave: [ids] } }.
+  // clave = 'compra' | 'mercadopago' | 'efectivo1' | 'efectivo2' | 'transferencia' (listas) | 'transf:<idCliente>' (transferencia de un cliente)
+  const FOTO_DIAS = 30;
+  const BANCOS = ['Banco Nación', 'Banco Provincia', 'Banco Ciudad', 'Galicia', 'Santander', 'BBVA', 'Macro', 'Credicoop', 'ICBC', 'HSBC', 'Patagonia', 'Supervielle', 'Hipotecario', 'Comafi', 'Banco San Juan', 'Brubank', 'Mercado Pago', 'Ualá', 'Naranja X'];
+  const trDe = (f, id) => ((DB.transf || {})[f] || {})[id] || {};
+  function setTr(f, id, k, v) {
+    DB.transf = DB.transf || {}; const d = (DB.transf[f] = DB.transf[f] || {}); const t = (d[id] = Object.assign({}, d[id]));
+    v = String(v || '').trim(); if (v) t[k] = v; else delete t[k];
+    if (!t.banco && !t.nro) { delete d[id]; if (!Object.keys(d).length) delete DB.transf[f]; }
+  }
+  const fotosN = (f, clave) => (((DB.fotosIdx || {})[f] || {})[clave] || []).length;
+  let imgDB = null;
+  function idb() {
+    return new Promise((res, rej) => {
+      if (imgDB) return res(imgDB);
+      if (!window.indexedDB) return rej(new Error('sin indexedDB'));
+      const r = indexedDB.open('r284img', 1);
+      r.onupgradeneeded = () => { r.result.createObjectStore('fotos', { keyPath: 'id' }); };
+      r.onsuccess = () => { imgDB = r.result; res(imgDB); };
+      r.onerror = () => rej(r.error);
+    });
+  }
+  const idbOp = (modo, fn) => idb().then((d) => new Promise((res, rej) => { const tx = d.transaction('fotos', modo), st = tx.objectStore('fotos'); const rq = fn(st); tx.oncomplete = () => res(rq && rq.result); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error); }));
+  const fotoPut = (rec) => idbOp('readwrite', (st) => st.put(rec));
+  const fotoDel = (id) => idbOp('readwrite', (st) => st.delete(id));
+  const fotosTodas = () => idbOp('readonly', (st) => st.getAll()).then((x) => x || []);
+  const fotosPorIds = (ids) => fotosTodas().then((all) => ids.map((i) => all.find((x) => x.id === i)).filter(Boolean));
+  function comprimirFoto(file) {
+    return new Promise((res, rej) => {
+      const url = URL.createObjectURL(file), im = new Image();
+      im.onload = () => { const M = 1100; let w = im.naturalWidth, h = im.naturalHeight; const k = Math.min(1, M / Math.max(w, h)); w = Math.round(w * k); h = Math.round(h * k); const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0, w, h); URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.6)); };
+      im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('No se pudo leer la foto')); };
+      im.src = url;
+    });
+  }
+  async function agregarFotos(files, fecha, clave) {
+    let n = 0;
+    for (const file of Array.from(files)) {
+      try {
+        const data = await comprimirFoto(file), id = 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        await fotoPut({ id, fecha, clave, ts: Date.now(), data });
+        DB.fotosIdx = DB.fotosIdx || {}; ((DB.fotosIdx[fecha] = DB.fotosIdx[fecha] || {})[clave] = (DB.fotosIdx[fecha][clave] || [])).push(id); n++;
+      } catch (e) { toast('No se pudo guardar una foto en este celular.', 4000); }
+    }
+    if (n) { persist(); toast(n + ' foto(s) guardada(s)', 2500); }
+    render();
+  }
+  function tituloClave(clave) {
+    if (clave.indexOf('transf:') === 0) { const c = DB.clients.find((x) => x.id === clave.slice(7)); return 'Transferencia · ' + (c ? c.name : '?'); }
+    return ({ compra: 'Compras', mercadopago: 'MercadoPago', transferencia: 'Transferencia', efectivo1: 'Efectivo COB 1', efectivo2: 'Efectivo COB 2' })[clave] || clave;
+  }
+  async function verFotos(fecha, clave, i0) {
+    const ids = (((DB.fotosIdx || {})[fecha] || {})[clave] || []).slice();
+    const data = await fotosPorIds(ids).catch(() => []);
+    if (!data.length) { S.vis = null; render(); return toast('No hay fotos para mostrar.', 3000); }
+    S.vis = { fecha, clave, titulo: tituloClave(clave) + ' · ' + fechaCorta(fecha), data, i: Math.min(i0 || 0, data.length - 1) }; render();
+  }
+  function visHTML() {
+    const V = S.vis; if (!V) return ''; const d = V.data[V.i]; if (!d) return '';
+    return `<div class="vis" role="dialog" aria-label="Comprobante"><div class="vis-top"><b>${esc(V.titulo)} · ${V.i + 1}/${V.data.length}</b><button data-a="vis-x" aria-label="Cerrar">✕</button></div><div class="vis-img"><img src="${d.data}" alt="Comprobante"></div><div class="vis-bot"><button data-a="vis-p"${V.data.length < 2 ? ' disabled' : ''}>◀</button><button data-a="vis-del" class="vis-del">BORRAR</button><button data-a="vis-n"${V.data.length < 2 ? ' disabled' : ''}>▶</button></div></div>`;
+  }
+  async function limpiarFotosViejas() {
+    try {
+      const corte = ymd(new Date(Date.now() - FOTO_DIAS * 864e5)), I = DB.fotosIdx || {}; let hubo = false;
+      Object.keys(I).forEach((f) => { if (f < corte) { delete I[f]; hubo = true; } });
+      const lim = Date.now() - (FOTO_DIAS + 1) * 864e5;
+      const todas = await fotosTodas(), vivos = new Set(); Object.values(I).forEach((o) => Object.values(o).forEach((a) => a.forEach((x) => vivos.add(x))));
+      for (const r of todas) if (r.ts < lim || (r.fecha < corte)) await fotoDel(r.id);
+      if (hubo) persist();
+    } catch (e) {}
+  }
+  async function restaurarFotos(arr) {
+    try {
+      const corte = ymd(new Date(Date.now() - FOTO_DIAS * 864e5));
+      for (const r of await fotosTodas()) await fotoDel(r.id);
+      for (const r of arr) if (r && r.id && r.data && r.fecha >= corte) await fotoPut(r);
+    } catch (e) {}
+  }
+  const respaldoObj = async () => Object.assign(datosCompletos(), { transf: DB.transf || {}, fotosIdx: DB.fotosIdx || {}, fotos: await fotosTodas().catch(() => []) });
   function cobrado(t) { return L.r2(t.efectivo1 + t.efectivo2 + t.mercadopago + t.transferencia); }
 
   function rowHTML(c) {
@@ -1787,9 +1876,11 @@ html,body{overscroll-behavior-y:none}
     if (S.open === c.id || S.todos) {
       const lockC = diaBloqueado(f) || comprasBloq(f), fv = factDe(f, c.id);
       const factHTML = `<details class="fx"${fv ? ' open' : ''}><summary>${fv ? 'Factura Nº' : 'Factura'}</summary><input type="text" inputmode="numeric" data-fact="${c.id}" placeholder="Nº factura" aria-label="Número de factura (hasta 6 dígitos)" value="${esc(fv)}"${lockC ? ' disabled' : ''}></details>`;
+      const tr = trDe(f, c.id), nF = fotosN(f, 'transf:' + c.id), lockT = diaBloqueado(f);
+      const trHTML = `<details class="fx"${tr.banco || tr.nro || nF ? ' open' : ''}><summary>${tr.banco || tr.nro ? esc((tr.banco || '') + (tr.banco && tr.nro ? ' · ' : '') + (tr.nro ? 'Nº ' + tr.nro : '')) : 'Banco y Nº'}</summary><input type="text" list="bancos" data-tr="banco" data-id="${c.id}" placeholder="Banco" aria-label="Banco de la transferencia" value="${esc(tr.banco || '')}"${lockT ? ' disabled' : ''}><input type="text" inputmode="numeric" data-tr="nro" data-id="${c.id}" placeholder="Nº transferencia" aria-label="Número de transferencia" value="${esc(tr.nro || '')}"${lockT ? ' disabled' : ''}><label class="btn sm ghost fbtn${lockT ? ' off' : ''}">📷 Comprobante<input type="file" accept="image/*" multiple hidden data-foto="transf:${c.id}"${lockT ? ' disabled' : ''}></label>${nF ? `<button class="btn sm ghost fbtn" data-a="fotos-ver" data-v="${f}|transf:${c.id}">Ver fotos (${nF})</button>` : ''}</details>`;
       const fld = (k, lab0, bold) => { const lab = (k === 'efectivo1' || k === 'efectivo2') && micOk() && !diaBloqueado(f) ? lab0.replace('Efectivo', 'Efec.') : lab0; return `<label class="f${(k === 'efectivo1' || k === 'efectivo2') && micOk() && !diaBloqueado(f) ? ' hasmic' : ''}">${lab}${(k === 'efectivo1' || k === 'efectivo2') && micOk() && !diaBloqueado(f) ? `<button type="button" class="micb" data-a="mic-cli" data-v="${c.id}|${k}" aria-label="Dictar importe">🎤</button>` : ''}<input type="text" inputmode="decimal" data-k="${k}" data-id="${c.id}" class="${t && t[k] ? 'has' : ''}" placeholder="0,00" value="${t && t[k] ? L.fmtAR(t[k]) : ''}"${diaBloqueado(f) || (k === 'compra' && comprasBloq(f)) ? ' disabled' : ''}></label>`; };
       return `<section class="card open" aria-label="${esc(c.name)}"><button class="crow" data-a="close"><span class="n">${esc(c.name)}</span><span class="s" style="margin:0">Saldo anterior ${L.fmtAR(antes)}${S.todos ? '' : ' · cerrar ▲'}</span></button>
-<div class="grid"><div class="fcol">${fld('compra', 'Compra')}${factHTML}</div>${fld('efectivo1', 'Efectivo COB 1')}${fld('efectivo2', 'Efectivo COB 2')}${fld('mercadopago', 'MercadoPago')}${fld('transferencia', 'Transferencia')}${fld('ajuste', 'Ajuste (+ / −)')}</div>
+<div class="grid"><div class="fcol">${fld('compra', 'Compra')}${factHTML}</div>${fld('efectivo1', 'Efectivo COB 1')}${fld('efectivo2', 'Efectivo COB 2')}${fld('mercadopago', 'MercadoPago')}<div class="fcol">${fld('transferencia', 'Transferencia')}${trHTML}</div>${fld('ajuste', 'Ajuste (+ / −)')}</div>
 <div class="new"><span class="a">Saldo nuevo</span><span class="b ${cls(nuevo)}" id="new-${c.id}">${L.fmtAR(nuevo)}</span></div></section>`;
     }
     const pag = t ? L.r2(t.efectivo1 + t.efectivo2 + t.mercadopago + t.transferencia) : 0;
@@ -2131,7 +2222,8 @@ ${lectorCfg() ? `<p>${(P.fotos || []).length ? '<b>' + P.fotos.length + ' foto(s
 <textarea id="pg-txt" rows="8" placeholder="ACOSTA;12345,67&#10;ANDRADA;5000,00&#10;TOTAL;17345,67" style="width:100%;border-radius:12px;border:1px solid #C9D3D0;padding:10px;font:14px ui-monospace,Menlo,Consolas,monospace"${tit ? '' : ' readonly'}>${esc(P.texto || '')}</textarea>
 ${tit ? '' : '<p style="margin:6px 0 0"><small>🔒 La lista solo se puede pegar del portapapeles. Para escribir o cambiar valores a mano hace falta el PIN del titular.</small></p>'}
 ${(P.campo === 'efectivo1' || P.campo === 'efectivo2') && micOk() && !lk ? `<button class="btn ${S.pegarMic ? 'danger' : 'green'}" data-a="pg-mic" style="width:100%;margin-top:8px">${S.pegarMic ? '⏹ DETENER DICTADO (escuchando…)' : '🎤 DICTAR CLIENTE E IMPORTE'}</button><p style="margin:6px 0 0"><small>Decí el cliente y el importe, uno por vez: "Mansilla treinta mil quinientos". Cada renglón queda en la lista para que lo revises antes de aplicar.</small></p>` : ''}
-<div class="btns" style="margin-top:8px"><button class="btn ghost" data-a="pg-pegar">PEGAR DEL PORTAPAPELES</button>${tit ? '' : '<button class="btn ghost" data-a="pg-editar">✏️ EDITAR (titular)</button>'}</div></section></div>
+<div class="btns" style="margin-top:8px"><button class="btn ghost" data-a="pg-pegar">PEGAR DEL PORTAPAPELES</button>${tit ? '' : '<button class="btn ghost" data-a="pg-editar">✏️ EDITAR (titular)</button>'}</div></section>
+${(() => { const n = fotosN(f, P.campo); return `<section class="card sec"><details class="fx"${n ? ' open' : ''}><summary>Comprobantes de ${esc(pgNombre(P.campo))} (opcional)${n ? ' · ' + n : ''}</summary><p><small>Sacá o elegí la foto del comprobante o de la planilla. Queda guardada en este celular 30 días, junto a este día.</small></p><div class="btns"><label class="btn ghost${lk ? ' off' : ''}" style="display:flex;align-items:center;justify-content:center">📷 AGREGAR FOTO<input type="file" accept="image/*" multiple hidden data-foto="${P.campo}"${lk ? ' disabled' : ''}></label>${n ? `<button class="btn ghost" data-a="fotos-ver" data-v="${f}|${P.campo}">VER (${n})</button>` : ''}</div></details></section>`; })()}</div>
 <div class="foot"><button class="btn green" data-a="pg-leer" style="flex:1${lk ? ';opacity:.4' : ''}"${lk ? ' disabled' : ''}>LEER LISTA</button></div>` + nav();
   }
   function pgResumen(L_) {
@@ -2280,6 +2372,7 @@ ${c.pct != null ? `<div class="rline"><span>Variación</span><b style="color:${c
   function viewMasRouter() {
     switch (S.sub) {
       case 'historial': return viewHistorial();
+      case 'comprobantes': return viewComprobantes();
       case 'clientes': return viewClientes();
       case 'cform': return viewCForm();
       case 'cmasivo': return viewCMasivo();
@@ -2310,6 +2403,7 @@ ${limpiezaBanner()}
 ${row('imprimir', 'Imprimir saldo clientes', 'PDF con todos los clientes (también los de saldo 0)', false)}
 ${row('difcob', 'Diferencias por cobrador', 'Cobrado menos depositado de COB 1 y COB 2, día por día', false)}
 ${row('historial', 'Historial', 'Movimientos y saldo de cada cliente', false)}
+${row('comprobantes', 'Comprobantes', 'Fotos de transferencias, compras, MercadoPago y efectivo (30 días)', false)}
 ${window.Licencia && window.Licencia.requerida ? row('licencia', 'Licencia', esc(window.Licencia.resumen()) + ' · tocá para renovar', false) : ''}
 ${row('notas', 'Bitácora', 'Notas del día', false)}
 ${row('pasar', 'Pasar datos entre celulares', 'Enviar cierre, sumar cierre y saldos', false)}
@@ -2343,7 +2437,7 @@ ${row('archivar', 'Limpiar historial viejo', 'Si la app se pone lenta: borra dí
     for (const d of Object.keys(DB.allTxns).sort()) {
       const t = DB.allTxns[d][id]; if (!t) continue;
       s = L.r2(s + L.mov(t));
-      out.push({ d, compra: t.compra || 0, pago: L.r2((t.efectivo1 || 0) + (t.efectivo2 || 0) + (t.mercadopago || 0) + (t.transferencia || 0)), aj: t.ajuste || 0, fa: factDe(d, id), saldo: s });
+      out.push({ d, compra: t.compra || 0, pago: L.r2((t.efectivo1 || 0) + (t.efectivo2 || 0) + (t.mercadopago || 0) + (t.transferencia || 0)), aj: t.ajuste || 0, fa: factDe(d, id), tr: trDe(d, id), nf: fotosN(d, 'transf:' + id), saldo: s });
     }
     return out.reverse();
   }
@@ -2543,11 +2637,16 @@ function salida(o) { return ContentService.createTextOutput(JSON.stringify(o)).s
     prepararPdf(lienzoHist(cid, ym), 'historial-' + String(c.name).replace(/[^A-Za-z0-9]+/g, '-').toLowerCase() + '-' + ym + '.pdf', volver, { cid, ym });
   }
 
+  function viewComprobantes() {
+    const I = DB.fotosIdx || {}, dias = Object.keys(I).sort().reverse();
+    const cards = dias.map((f) => `<div class="card"><b>${esc(fechaLarga(f))}</b>${Object.keys(I[f]).map((k) => `<button class="crow" data-a="fotos-ver" data-v="${f}|${esc(k)}" style="width:100%"><span class="n">${esc(tituloClave(k))}</span><span class="s" style="margin:0">${I[f][k].length} foto(s) ›</span></button>`).join('')}</div>`).join('');
+    return subHeader('Comprobantes') + `<div class="body"><div class="banner">Las fotos se guardan 30 días en este celular y se borran solas. Van dentro del respaldo.</div>${cards || '<div class="empty">Todavía no hay fotos de comprobantes.</div>'}</div>` + nav();
+  }
   function viewHistorial() {
     if (!S.selCli) return subHeader('Historial') + `<div class="search"><input id="hq" type="search" placeholder="Buscar cliente" aria-label="Buscar cliente" value="${esc(S.hq)}"></div><div class="body" id="list2">${histListHTML()}</div>` + nav();
     const c = DB.clients.find((x) => x.id === S.selCli); if (!c) { S.selCli = null; return viewHistorial(); }
     const sa = L.saldoHasta(DB, c.id, '9999-12-31', true);
-    const rows = histRows(c.id).map((r) => `<div class="hrow"><span><b>${fechaCorta(r.d)}</b>${r.aj ? `<small>Ajuste ${L.fmtAR(r.aj)}</small>` : ''}${r.fa ? `<small>Fact. ${esc(r.fa)}</small>` : ''}</span><span>${L.fmtAR(r.compra)}</span><span class="neg">${L.fmtAR(r.pago)}</span><b class="${cls(r.saldo)}">${L.fmtAR(r.saldo)}</b></div>`).join('');
+    const rows = histRows(c.id).map((r) => `<div class="hrow"><span><b>${fechaCorta(r.d)}</b>${r.aj ? `<small>Ajuste ${L.fmtAR(r.aj)}</small>` : ''}${r.tr && (r.tr.banco || r.tr.nro) ? `<small>Transf. ${esc((r.tr.banco || '') + (r.tr.nro ? ' Nº ' + r.tr.nro : ''))}</small>` : ''}${r.nf ? `<button class="hfa" data-a="fotos-ver" data-v="${r.d}|transf:${S.selCli}">📷 Comprobante (${r.nf})</button>` : ''}<button class="hfa" data-a="hfact" data-v="${r.d}" aria-label="Número de factura del ${esc(fechaCorta(r.d))}">${r.fa ? 'Fact. ' + esc(r.fa) + ' ✎' : '+ Factura'}</button></span><span>${L.fmtAR(r.compra)}</span><span class="neg">${L.fmtAR(r.pago)}</span><b class="${cls(r.saldo)}">${L.fmtAR(r.saldo)}</b></div>`).join('');
     const mm = mesesConMov(c.id), mact = today().slice(0, 7), mmv = mm.includes(mact) ? mm : [mact].concat(mm), sel = mmv.includes(S.histMes) ? S.histMes : mact;
     return subHeader(esc(c.name)) + `<div class="body"><div class="card" style="display:flex;justify-content:space-between"><span>Saldo actual</span><b class="sal ${cls(sa)}">${L.fmtAR(sa)}</b></div>
 <div class="card" style="display:flex;gap:8px;align-items:center"><select id="hist-mes" aria-label="Mes del PDF" style="flex:1 1 0;min-width:0;height:44px;font-size:15px;border:1px solid #B8C8C5;border-radius:10px;padding:0 8px">${mmv.map((m) => `<option value="${m}"${m === sel ? ' selected' : ''}>PDF de ${esc(mesNombre(m))}</option>`).join('')}</select><button class="btn green" data-a="hist-pdf" style="flex:0 0 auto;padding:0 12px;height:44px;white-space:nowrap">⬇ PDF</button></div>
@@ -2646,7 +2745,7 @@ ${nuevo ? '' : `<button class="btn ${c.active === false ? 'ghost' : 'red'}" data
     if (!S.modal) return '';
     const m = S.modal;
     const pins = m.pin ? `<input id="mpin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="PIN" placeholder="PIN de 4 números" style="height:52px;border-radius:12px;border:1px solid #C9D3D0;padding:0 14px;font-size:22px;letter-spacing:6px;text-align:center">${m.pin === 2 ? '<input id="mpin2" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="Repetir PIN" placeholder="Repetilo" style="height:52px;border-radius:12px;border:1px solid #C9D3D0;padding:0 14px;font-size:22px;letter-spacing:6px;text-align:center">' : ''}<div id="merr" role="alert" style="color:#B3261E;font-weight:700;min-height:18px;font-size:14px"></div>` : '';
-    const txt = m.txt ? `<input id="mtxt" type="text" autocomplete="off" autocapitalize="characters" aria-label="${esc(m.txt.ph || '')}" placeholder="${esc(m.txt.ph || '')}" style="height:52px;border-radius:12px;border:1px solid #C9D3D0;padding:0 14px;font-size:20px;text-align:center;letter-spacing:1px"><div id="merr" role="alert" style="color:#B3261E;font-weight:700;min-height:18px;font-size:14px"></div>` : '';
+    const txt = m.txt ? `<input id="mtxt" type="text" autocomplete="off" autocapitalize="characters" aria-label="${esc(m.txt.ph || '')}" placeholder="${esc(m.txt.ph || '')}"${m.txt.im ? ` inputmode="${m.txt.im}"` : ''} value="${esc(m.txt.val || '')}" style="height:52px;border-radius:12px;border:1px solid #C9D3D0;padding:0 14px;font-size:20px;text-align:center;letter-spacing:1px"><div id="merr" role="alert" style="color:#B3261E;font-weight:700;min-height:18px;font-size:14px"></div>` : '';
     return `<div class="modal" role="dialog" aria-modal="true" aria-label="${esc(m.title)}"><div class="box"><h3>${esc(m.title)}</h3><p>${m.text}</p>${pins}${txt}<div class="btns"><button class="btn ghost" data-a="m-no">${esc(m.cancel || 'ATRÁS')}</button><button class="btn ${m.danger ? 'red' : 'green'}" data-a="m-ok">${esc(m.ok)}</button></div></div></div>`;
   }
 
@@ -2657,7 +2756,7 @@ ${nuevo ? '' : `<button class="btn ${c.active === false ? 'ghost' : 'red'}" data
     else if (S.tab === 'arqueo') h = viewArqueo();
     else if (S.tab === 'logistica') h = viewLogistica();
     else h = viewMasRouter();
-    app.innerHTML = h + modalHTML() + calHTML();
+    app.innerHTML = h + modalHTML() + calHTML() + visHTML() + '<datalist id="bancos">' + BANCOS.map((b) => '<option value="' + esc(b) + '">').join('') + '</datalist>';
     showToast();
     const mp = document.getElementById('mpin'); if (mp) mp.focus();
   }
@@ -2746,14 +2845,14 @@ ${nuevo ? '' : `<button class="btn ${c.active === false ? 'ghost' : 'red'}" data
     return `<button class="btn red acb" data-a="resp-ya" style="background:#FDE7E5">⚠️ RESPALDAR AHORA<small>${r ? 'Último: ' + fechaCorta(ymd(new Date(r))) : 'Todavía no hiciste ninguno'}</small></button>`;
   }
   async function respaldoRapido() {
-    const blob = new Blob([JSON.stringify(datosCompletos(), null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify(await respaldoObj(), null, 2)], { type: 'application/json' });
     if (cfg().respSolo !== false) { bajar(nombreResp(), blob); marcarRespaldo(); render(); toast('Respaldo descargado: ' + nombreResp() + ' (carpeta Descargas)', 5000); return; }
     const ok = await entregar(nombreResp(), blob, 'Respaldo guardado en Descargas. Subilo a tu Drive.');
     if (ok) { marcarRespaldo(); render(); }
   }
-  function hacerRespaldo() {
+  async function hacerRespaldo() {
     marcarRespaldo();
-    bajar(nombreResp(), new Blob([JSON.stringify(datosCompletos(), null, 2)], { type: 'application/json' }));
+    bajar(nombreResp(), new Blob([JSON.stringify(await respaldoObj(), null, 2)], { type: 'application/json' }));
     toast('Respaldo hecho. Buscalo en Descargas.', 3500);
   }
 
@@ -2771,7 +2870,8 @@ ${nuevo ? '' : `<button class="btn ${c.active === false ? 'ghost' : 'red'}" data
         title: '¿Restaurar este respaldo?', ok: 'RESTAURAR', danger: true,
         text: `Trae <b>${o.clients.length} clientes</b> y <b>${dias} días</b>${o.exportedAt ? ' (hecho el ' + esc(o.exportedAt.slice(0, 10)) + ')' : ''}.<br><br><b>Reemplaza todo lo que hay ahora en este celular.</b>${aviso}`,
         onOk: () => {
-          DB = Object.assign(blank(), { clients: o.clients, allTxns: o.allTxns, arqueo: o.arqueo || {}, logisticaTxns: o.logisticaTxns || {}, baseSemana: o.baseSemana || blank().baseSemana, notas: o.notas || [], retirosArch: o.retirosArch || {}, retEstado: o.retEstado || blank().retEstado, estCompras: o.estCompras || blank().estCompras, comprasConf: o.comprasConf || {}, reubic: o.reubic || {}, envios: o.envios || {}, facturas: o.facturas || {}, control: o.control && o.control.partes ? o.control : { partes: [], cc: [] }, config: DB.config });
+          DB = Object.assign(blank(), { clients: o.clients, allTxns: o.allTxns, arqueo: o.arqueo || {}, logisticaTxns: o.logisticaTxns || {}, baseSemana: o.baseSemana || blank().baseSemana, notas: o.notas || [], retirosArch: o.retirosArch || {}, retEstado: o.retEstado || blank().retEstado, estCompras: o.estCompras || blank().estCompras, comprasConf: o.comprasConf || {}, reubic: o.reubic || {}, envios: o.envios || {}, facturas: o.facturas || {}, transf: o.transf || {}, fotosIdx: o.fotosIdx || {}, control: o.control && o.control.partes ? o.control : { partes: [], cc: [] }, config: DB.config });
+          if (Array.isArray(o.fotos)) restaurarFotos(o.fotos);
           if (persist()) toast('Respaldo efectuado', 3000);
         }
       };
@@ -3336,6 +3436,24 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
       S.modal = { title: 'Saldo Total de clientes', ok: 'CERRAR', text: `<div style="text-align:left">${ln('Al empezar el día (cierre del día anterior)', s0)}${ln('+ Compras', t.compras)}${ln('− Efectivo COB 1', t.efectivo1, true)}${ln('− Efectivo COB 2', t.efectivo2, true)}${ln('− MercadoPago', t.mercadopago, true)}${ln('− Transferencia', t.transferencia, true)}<div class="rline"><span>± Ajustes</span><b>${t.ajuste > 0 ? '+' : ''}${L.fmtAR(t.ajuste)}</b></div><div class="rline big"><span>= Saldo Total ${diaBloqueado(S.fecha) ? 'final del día' : 'hasta ahora'}</span><b>${L.fmtAR(s1)}</b></div></div>` };
       render();
     }
+    else if (a === 'fotos-ver') { const p = v.split('|'); verFotos(p[0], p.slice(1).join('|')); }
+    else if (a === 'vis-x') { S.vis = null; render(); }
+    else if (a === 'vis-n' && S.vis) { S.vis.i = (S.vis.i + 1) % S.vis.data.length; render(); }
+    else if (a === 'vis-p' && S.vis) { S.vis.i = (S.vis.i - 1 + S.vis.data.length) % S.vis.data.length; render(); }
+    else if (a === 'vis-del' && S.vis) {
+      const V = S.vis, rec = V.data[V.i];
+      const borrar = () => { S.modal = { title: '¿Borrar esta foto?', ok: 'BORRAR', cancel: 'ATRÁS', danger: true, text: 'Se borra del celular. No se puede deshacer.', onOk: async () => { try { await fotoDel(rec.id); } catch (e) {} const a2 = (((DB.fotosIdx || {})[V.fecha] || {})[V.clave] || []); const k = a2.indexOf(rec.id); if (k >= 0) a2.splice(k, 1); if (!a2.length && DB.fotosIdx[V.fecha]) { delete DB.fotosIdx[V.fecha][V.clave]; if (!Object.keys(DB.fotosIdx[V.fecha]).length) delete DB.fotosIdx[V.fecha]; } persist(); toast('Foto borrada', 2500); verFotos(V.fecha, V.clave, V.i); } }; render(); };
+      if (diaBloqueado(V.fecha)) autorizar(borrar, 'Borrar foto de comprobante'); else borrar();
+    }
+    else if (a === 'hfact') {
+      const d = v, id = S.selCli, nm = (DB.clients.find((x) => x.id === id) || {}).name || '';
+      const abrir = () => {
+        S.modal = { title: 'Factura del ' + fechaCorta(d), ok: 'GUARDAR', cancel: 'ATRÁS', text: esc(nm) + '<br>Número de factura (hasta 6 dígitos). Dejalo vacío para borrarla.', txt: { ph: 'Nº factura', im: 'numeric', val: factDe(d, id) },
+          onTxt: async (x) => { x = String(x).trim(); if (x && !/^\d{1,6}$/.test(x)) return 'Solo números, hasta 6 dígitos.'; setFact(d, id, x); persist(); toast(x ? 'Factura ' + x + ' guardada' : 'Factura borrada', 2500); return null; } };
+        render();
+      };
+      if (diaBloqueado(d)) autorizar(abrir, 'Cargar factura del ' + fechaCorta(d)); else abrir();
+    }
     else if (a === 'hist-pdf') { const s = document.getElementById('hist-mes'); pdfHistorial(S.selCli, s && s.value ? s.value : today().slice(0, 7), 'historial'); }
     else if (a === 'hist-pdf-lista') { S.selCli = v; pdfHistorial(v, today().slice(0, 7), 'historial'); }
     else if (a === 'pdf-bajar') {
@@ -3407,6 +3525,7 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
       else if (v === 'tokens') { if (esEmpleadoTel()) { S.sub = 'tokens'; render(); } else requirePin(() => { asegurarClave(); S.tokUlt = null; S.sub = 'tokens'; render(); }); }
       else if (v === 'ranking') requirePin(() => { S.rk = null; S.sub = 'ranking'; render(); });
       else if (v === 'historial') { S.sub = 'historial'; S.selCli = null; S.hq = ''; render(); }
+      else if (v === 'comprobantes') { S.sub = 'comprobantes'; render(); }
       else if (v === 'clientes') requirePin(() => { S.sub = 'clientes'; S.hq = ''; render(); });
       else if (v === 'notas') { S.sub = 'notas'; render(); }
       else if (v === 'resumen') requirePin(() => { S.sub = 'resumen'; S.rdia = S.fecha; render(); });
@@ -3460,7 +3579,7 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
     }
     else if (a === 'cc-reenviar') pedirMotivoYEnviar();
     else if (a === 'p-saldos') enviarSaldos();
-    else if (a === 'arc-resp') { hacerRespaldo(); S.arcOk = true; render(); }
+    else if (a === 'arc-resp') { hacerRespaldo().then(() => { S.arcOk = true; render(); }); }
     else if (a === 'arc-ir') confirmArchivar();
     else if (a === 'asave') guardarArqueo();
     else if (a === 'lsave') guardarLogistica();
@@ -3474,6 +3593,7 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
     const t = e.target;
     if (t.id === 'name') { S.name = t.value; localStorage.setItem(NAMEKEY, S.name); }
     else if (t.id === 'q') { S.q = t.value; e2x(); refreshList(); }
+    else if (t.dataset && t.dataset.tr === 'nro') { const v = t.value.replace(/\D/g, '').slice(0, 20); if (v !== t.value) t.value = v; }
     else if (t.dataset && t.dataset.fact) { const v = t.value.replace(/\D/g, '').slice(0, 6); if (v !== t.value) t.value = v; }
     else if (t.id === 'ct-cod' || t.id === 'ct-cerrar-cod') { const el = document.getElementById(t.id === 'ct-cod' ? 'ct-pista' : 'ct-pista2'); if (el) el.innerHTML = ctlPista(t.value); }
     else if (t.dataset && t.dataset.k && !diaBloqueado(S.fecha)) { // vista en vivo de saldos y totales mientras se escribe (se guarda al terminar de editar el campo)
@@ -3514,6 +3634,15 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
 
   app.addEventListener('change', (e) => {
     const t = e.target;
+    if (t.dataset && t.dataset.foto) {
+      const fs = t.files; if (!fs || !fs.length) return;
+      if (diaBloqueado(S.fecha)) return toast('El día está guardado. Destrabalo para agregar fotos.', 3500);
+      agregarFotos(fs, S.fecha, t.dataset.foto); return;
+    }
+    if (t.dataset && t.dataset.tr) {
+      if (diaBloqueado(S.fecha)) { const o = trDe(S.fecha, t.dataset.id); t.value = o[t.dataset.tr] || ''; return toast('El día está guardado. Destrabalo para cambiar la transferencia.', 3500); }
+      setTr(S.fecha, t.dataset.id, t.dataset.tr, t.value); persist(); return;
+    }
     if (t.dataset && t.dataset.fact) {
       if (diaBloqueado(S.fecha) || comprasBloq(S.fecha)) { t.value = factDe(S.fecha, t.dataset.fact); return toast('Para cambiar la factura, el titular tiene que tocar DESTRABAR DÍA.', 3500); }
       setFact(S.fecha, t.dataset.fact, t.value); persist(); return;
@@ -3600,6 +3729,7 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
   setInterval(revisarDia, 30000);
 
   render();
+  limpiarFotosViejas();
   if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
