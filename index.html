@@ -511,6 +511,23 @@ html,body{overscroll-behavior-y:none}
     m[0].estado = 'afectado'; m[0].afectadoEl = hoy; return { ok: true, item: m[0] };
   }
   const ctlCerrarId = (ctl, tipo, id, hoy) => { const x = ctlLista(ctl, tipo).find((y) => y.id === id && y.estado === 'pendiente'); if (!x) return false; x.estado = 'afectado'; x.afectadoEl = hoy; return true; };
+  // Carga de AFECTADOS (lo que Logística afectó): cierra lo cargado antes y lo pendiente que coincida;
+  // lo cargado en días anteriores que no figure pasa a pendiente. Lo que no estaba cargado queda registrado como afectado.
+  function ctlAfectar(ctl, tipo, items, hoy) {
+    const lista = ctlLista(ctl, tipo), r = { afectados: 0, desdePend: 0, sinCarga: 0, ya: 0, aPend: 0 };
+    const mismo = (x, d) => ctlSinCeros(x.clave) === ctlSinCeros(d.clave) && (tipo === 'cc' ? ((x.cid || x.cliente) === (d.cid || d.cliente)) : ctlSinCeros(x.cod) === ctlSinCeros(d.cod));
+    (items || []).forEach((d) => {
+      if (ctlNorm(d.clave).length < 2) return;
+      const x = lista.find((y) => (y.estado === 'nuevo' || y.estado === 'pendiente') && mismo(y, d));
+      if (x) { if (x.estado === 'pendiente') r.desdePend++; x.estado = 'afectado'; x.afectadoEl = hoy; r.afectados++; return; }
+      if (lista.some((y) => y.estado === 'afectado' && mismo(y, d))) { r.ya++; return; }
+      const n = { id: ctlId(), clave: String(d.clave).trim(), fecha: hoy, estado: 'afectado', afectadoEl: hoy, por: '', sinCarga: true };
+      if (tipo === 'cc') { n.cid = d.cid || ''; n.cliente = String(d.cliente || '').trim(); } else { n.cod = String(d.cod || '').trim(); n.dest = String(d.dest || '').trim(); }
+      lista.push(n); r.sinCarga++;
+    });
+    lista.forEach((x) => { if (x.estado === 'nuevo' && x.fecha < hoy) { x.estado = 'pendiente'; r.aPend++; } });
+    return r;
+  }
   // Se limpian los ya afectados de más de 90 días. Los pendientes y lo rescatado no se borran.
   function ctlLimpiar(ctl, hoy, dias) {
     const corte = sumarDias(hoy, -(dias || 90)); let n = 0;
@@ -1170,7 +1187,7 @@ html,body{overscroll-behavior-y:none}
     return { hay: true, meses, desde: primero, corte };
   }
 
-  const api = { hablaNumero, hablaLinea, CTL_DESTINOS_MIOS, ctlDestinoBuscar, ctlNuevo, ctlAgregar, ctlParaTildar, ctlResolver, ctlCerrar, ctlCerrarId, ctlLimpiar, ctlRescatar, ctlLeerPartes, ctlLeerCC, ctlLista, tokCrear, tokLeer, TOK_TIPOS, diffDia, aplicarCambios, reubicar, CAMPOS_REUBIC, saldoTotal, avisoLimpieza, rankingMes, compararMeses, mesMas, r2, parseAR, fmtAR, KEYS, mov, saldoHasta, totalesDia, arqueoDia, arqueoAcum, difLog, logAcum, sugLogistica, resumenCorte, limpiarAntes, armarCierre, sumarCierre, cargasSinEnviar, filasExcel, recibirDatos, textoResumen, informeMensual, compras60, mesIncompleto, ultimoDiaHabil, leerComprasMes, armarPegado, cargarPegado, borrarPegado, importarCompras, borrarImportado, estVacio, estMes, sumarDias, listaSaldos, pdfSaldos, pdfImagen, retirosMes, retirosAFecha, estadoRetiros, resultadoCierreMes, CIERRE_MES, difCobradores, retiroDia, diaAnterior, detalleArqueo, leerLista, avisoRepetida, duplicadosDia, esDescartado, leerContactos, armarContactos, aplicarContactos, csvContactos, buscarCliente, armarLista, aplicarLista, normNom };
+  const api = { hablaNumero, hablaLinea, CTL_DESTINOS_MIOS, ctlDestinoBuscar, ctlNuevo, ctlAgregar, ctlParaTildar, ctlResolver, ctlAfectar, ctlCerrar, ctlCerrarId, ctlLimpiar, ctlRescatar, ctlLeerPartes, ctlLeerCC, ctlLista, tokCrear, tokLeer, TOK_TIPOS, diffDia, aplicarCambios, reubicar, CAMPOS_REUBIC, saldoTotal, avisoLimpieza, rankingMes, compararMeses, mesMas, r2, parseAR, fmtAR, KEYS, mov, saldoHasta, totalesDia, arqueoDia, arqueoAcum, difLog, logAcum, sugLogistica, resumenCorte, limpiarAntes, armarCierre, sumarCierre, cargasSinEnviar, filasExcel, recibirDatos, textoResumen, informeMensual, compras60, mesIncompleto, ultimoDiaHabil, leerComprasMes, armarPegado, cargarPegado, borrarPegado, importarCompras, borrarImportado, estVacio, estMes, sumarDias, listaSaldos, pdfSaldos, pdfImagen, retirosMes, retirosAFecha, estadoRetiros, resultadoCierreMes, CIERRE_MES, difCobradores, retiroDia, diaAnterior, detalleArqueo, leerLista, avisoRepetida, duplicadosDia, esDescartado, leerContactos, armarContactos, aplicarContactos, csvContactos, buscarCliente, armarLista, aplicarLista, normNom };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.R284 = api;
 })(typeof window !== 'undefined' ? window : globalThis);
@@ -1641,7 +1658,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 75;
+  const VERSION = 76;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
@@ -2082,14 +2099,14 @@ ${hoy.length ? '<section class="card sec"><h2>Re-ubicaciones de este día</h2>' 
   function viewControl() {
     const E = ctlEst(), tab = E.tab, ctl = ctlDB(), hoy = today(), cc = tab === 'cc';
     const quitados = L.ctlLimpiar(ctl, hoy, 90); if (quitados) persist();
-    const lista = L.ctlLista(ctl, tab), pend = lista.filter((x) => x.estado === 'pendiente'), rev = L.ctlParaTildar(ctl, tab, hoy);
-    const hoyNuevos = lista.filter((x) => x.estado === 'nuevo' && x.fecha >= hoy), afect = lista.filter((x) => x.estado === 'afectado').sort((a, b) => String(b.afectadoEl).localeCompare(String(a.afectadoEl)));
+    const lista = L.ctlLista(ctl, tab), pend = lista.filter((x) => x.estado === 'pendiente');
+    const hoyNuevos = lista.filter((x) => x.estado === 'nuevo'), afect = lista.filter((x) => x.estado === 'afectado').sort((a, b) => String(b.afectadoEl).localeCompare(String(a.afectadoEl)));
     const cuenta = (t) => L.ctlLista(ctl, t).filter((x) => x.estado === 'pendiente').length;
     const rot = (x) => (cc ? esc(x.cliente) + ' · Fact. ' + esc(x.clave) : (x.dest ? esc(x.dest) + ' · ' : x.cod ? esc(x.cod) + ' · ' : '') + 'Remito ' + esc(x.clave));
     const dd = (f) => (f ? fechaCorta(f) : '');
     const cli = DB.clients.filter((c) => c.active !== false).sort((a, b) => String(a.name).localeCompare(String(b.name), 'es'));
     const inpS = 'style="width:100%;height:46px;border:1px solid #C9D3D0;border-radius:10px;padding:0 10px;font-size:16px;background:#fff"';
-    const fila = (x, extra) => `<div class="rline"><span>${rot(x)}<br><small>Cargado el ${esc(dd(x.fecha))}${x.por ? ' · ' + esc(x.por) : ''}${x.afectadoEl ? ' · afectado el ' + esc(dd(x.afectadoEl)) : ''}${x.resc ? ' · rescatado' : ''}</small></span>${extra || ''}</div>`;
+    const fila = (x, extra) => `<div class="rline"><span>${rot(x)}<br><small>Cargado el ${esc(dd(x.fecha))}${x.por ? ' · ' + esc(x.por) : ''}${x.afectadoEl ? ' · afectado el ' + esc(dd(x.afectadoEl)) : ''}${x.sinCarga ? ' · no estaba cargado' : ''}${x.resc ? ' · rescatado' : ''}</small></span>${extra || ''}</div>`;
     return subHeader('Control de partes y C.c.') + `<div class="body">
 <div class="btns"><button class="btn ${tab === 'partes' ? 'on' : 'ghost'}" data-a="ct-tab" data-v="partes">Partes dev.${cuenta('partes') ? ' (' + cuenta('partes') + ')' : ''}</button><button class="btn ${tab === 'cc' ? 'on' : 'ghost'}" data-a="ct-tab" data-v="cc">C.c.${cuenta('cc') ? ' (' + cuenta('cc') + ')' : ''}</button></div>
 <section class="card sec"><h2>Cargar ${cc ? 'una factura' : 'un remito'}</h2>
@@ -2097,14 +2114,16 @@ ${hoy.length ? '<section class="card sec"><h2>Re-ubicaciones de este día</h2>' 
 <label class="f">${cc ? 'N° de factura' : 'N° de remito'}<input id="ct-nro" type="text" inputmode="numeric" autocomplete="off" placeholder="${cc ? 'Número de factura' : 'Número de remito'}"></label>
 <div class="btns" style="margin-top:8px"><button class="btn green" data-a="ct-add">AGREGAR</button><button class="btn ghost" data-a="ct-paste">📋 COPIAR DEL PORTAPAPELES</button></div>
 <p style="margin:8px 0 0"><small>${cc ? 'Para varias: pegá un renglón por factura: CLIENTE y N° de factura (por ejemplo 30000609 4521).' : 'Para varios: pegá la lista con un renglón por parte: CLIENTE y REMITO (por ejemplo 30000609 3970).'}</small></p>
-${hoyNuevos.length ? '<h2 style="margin-top:14px">Cargados hoy (se revisan mañana)</h2>' + hoyNuevos.map((x) => fila(x, `<button class="chip" data-a="ct-del" data-v="${x.id}" aria-label="Quitar" style="flex:0 0 auto">✕</button>`)).join('') : ''}</section>
-${rev.length ? `<section class="card sec" style="border:2px solid #B7791F"><h2>Revisar: ¿LLSSA los afectó?</h2><p>Tildá los que figuran <b>afectados</b> en Logística. Los que no tildes pasan a <b>pendientes</b>.</p>
-${rev.map((x) => `<label class="chk" style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid #E3E9E7"><input type="checkbox" data-ctk="${x.id}" style="width:24px;height:24px;margin-top:2px"><span><b>${rot(x)}</b><small style="display:block">Cargado el ${esc(dd(x.fecha))}</small></span></label>`).join('')}
-<button class="btn green" data-a="ct-guardar" style="width:100%;margin-top:10px">GUARDAR REVISIÓN</button></section>` : ''}
+${hoyNuevos.length ? '<h2 style="margin-top:14px">Cargados (esperan que Logística los afecte)</h2>' + hoyNuevos.map((x) => fila(x, `<button class="chip" data-a="ct-del" data-v="${x.id}" aria-label="Quitar" style="flex:0 0 auto">✕</button>`)).join('') : ''}</section>
+<section class="card sec" style="border:2px solid #0F4C4F"><h2>AFECTADOS</h2>
+<p style="margin:0 0 8px">Cargá ${cc ? 'las facturas' : 'los partes'} que <b>Logística afectó</b>. Los que cargaste antes se cierran solos; si falta alguno, pasa a <b>pendientes</b> hasta que lo cargues acá.</p>
+<label class="f">N° de cliente<input id="ct-acod" type="text" inputmode="numeric" autocomplete="off" placeholder="Código o últimos números (ej. 719)"></label><div id="ct-apista" style="min-height:20px;margin:-4px 0 6px"></div>
+<label class="f">${cc ? 'N° de factura' : 'N° de remito'}<input id="ct-anro" type="text" inputmode="numeric" autocomplete="off" placeholder="${cc ? 'Número de factura' : 'Número de remito'}"></label>
+<div class="btns" style="margin-top:8px"><button class="btn green" data-a="ct-afadd">AGREGAR AFECTADO</button><button class="btn ghost" data-a="ct-afpaste">📋 PEGAR LISTA DE AFECTADOS</button></div>
+<p style="margin:8px 0 0"><small>${cc ? 'Para varias: un renglón por factura: CLIENTE y N° de factura (por ejemplo 30000609 4521).' : 'Para varios: un renglón por parte: CLIENTE y REMITO (por ejemplo 30000609 3970).'}</small></p></section>
 <section class="card sec"><h2>${cc ? 'C.c. pendientes' : 'Partes pendientes'} (${pend.length})</h2>
-${pend.length ? pend.map((x) => fila(x, `<span class="bdg warn">${Math.max(1, Math.round((dateObj(hoy) - dateObj(x.fecha)) / 86400000))} d</span>`)).join('') : '<p>No hay pendientes.</p>'}
-<div style="border-top:1px solid #E3E9E7;margin-top:10px;padding-top:10px">${cc ? '' : '<label class="f">Apareció el parte: N° de cliente<input id="ct-cerrar-cod" type="text" inputmode="numeric" autocomplete="off" placeholder="Código o últimos números"></label><div id="ct-pista2" style="min-height:20px;margin:-4px 0 6px"></div>'}<label class="f">${cc ? 'Apareció la factura afectada: N° de factura' : 'N° de remito'}<input id="ct-cerrar" type="text" autocomplete="off" placeholder="Número"></label>
-<button class="btn green" data-a="ct-cerrar" style="width:100%;margin-top:8px">CERRAR EL CASO</button></div></section>
+${pend.length ? pend.map((x) => fila(x, `<span class="bdg warn">${Math.max(1, Math.round((dateObj(hoy) - dateObj(x.fecha)) / 86400000))} d</span><button class="chip" data-a="ct-del" data-v="${x.id}" aria-label="Quitar" style="flex:0 0 auto">✕</button>`)).join('') : '<p>No hay pendientes.</p>'}
+</section>
 ${`<section class="card sec"><h2>Clientes de partes y C.c. (${ctl.destinos.length})</h2>
 ${ctl.destinos.length ? '' : '<div class="banner">Cargá acá los clientes a los que les hacés partes. Se hace una sola vez.</div>'}
 ${ctl.destinos.map((d, i) => `<div class="rline"><span><b>${esc(d.nombre)}</b> · ${esc(d.cod)}<br><small>${esc(d.grupo || '')}</small></span><button class="chip" data-a="ct-dquitar" data-v="${i}" aria-label="Quitar" style="flex:0 0 auto">✕</button></div>`).join('')}
@@ -2119,6 +2138,12 @@ ${afect.length ? afect.slice(0, 40).map((x) => fila(x)).join('') + (afect.length
     const ctl = ctlDB(); let n = 0; const dup = [];
     items.forEach((d) => { const r = L.ctlAgregar(ctl, tipo, d, today(), S.name); if (r.ok) n++; else dup.push(d.clave + ': ' + r.error); });
     if (persist()) { toast(n + (n === 1 ? ' agregado' : ' agregados') + (dup.length ? ' · ' + dup.length + ' ya estaban' : ''), 3500); render(); }
+  }
+  function aplicarAfectados(items, tipo) {
+    const r = L.ctlAfectar(ctlDB(), tipo, items, today());
+    if (persist()) {
+      toast(r.afectados + ' cerrados' + (r.desdePend ? ' (' + r.desdePend + ' eran pendientes)' : '') + (r.sinCarga ? ' · ' + r.sinCarga + ' no estaban cargados' : '') + (r.ya ? ' · ' + r.ya + ' ya figuraban' : '') + (r.aPend ? ' · ' + r.aPend + ' pasan a pendientes' : ''), 6000); render();
+    }
   }
   function viewCierre() {
     return header('Cierre del día', true) +
@@ -3324,18 +3349,22 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
       ds.push({ grupo: gru, nombre: nom, cod }); if (persist()) { toast('Cliente agregado', 2000); render(); }
     }
     else if (a === 'ct-dquitar') { const ds = ctlDB().destinos, d = ds[+v]; if (d) { S.modal = { title: '¿Quitar este cliente?', ok: 'QUITAR', cancel: 'ATRÁS', danger: true, text: 'Se quita <b>' + esc(d.nombre) + '</b> de la lista. Los partes ya cargados no se tocan.', onOk: () => { ds.splice(+v, 1); persist(); } }; render(); } }
-    else if (a === 'ct-del') { const E = ctlEst(), x = L.ctlLista(ctlDB(), E.tab).find((y) => y.id === v); if (x) { S.modal = { title: '¿Quitar este número?', ok: 'QUITAR', cancel: 'ATRÁS', danger: true, text: 'Se quita <b>' + esc(x.clave) + '</b> de lo cargado hoy.', onOk: () => { const l = L.ctlLista(ctlDB(), E.tab), i = l.findIndex((y) => y.id === v); if (i >= 0) l.splice(i, 1); persist(); } }; render(); } }
-    else if (a === 'ct-guardar') {
-      const E = ctlEst(), ids = Array.from(document.querySelectorAll('[data-ctk]:checked')).map((e) => e.dataset.ctk), tot = L.ctlParaTildar(ctlDB(), E.tab, today()).length;
-      S.modal = { title: 'Guardar revisión', ok: 'GUARDAR', cancel: 'ATRÁS', text: `<b>${ids.length}</b> quedan como <b>afectados</b> y <b>${tot - ids.length}</b> pasan a <b>pendientes</b>.`, onOk: () => { const r = L.ctlResolver(ctlDB(), E.tab, ids, today()); if (persist()) toast(r.afectados + ' afectados · ' + r.pendientes + ' pendientes', 3500); } };
-      render();
+    else if (a === 'ct-del') { const E = ctlEst(), x = L.ctlLista(ctlDB(), E.tab).find((y) => y.id === v); if (x) { S.modal = { title: '¿Quitar este número?', ok: 'QUITAR', cancel: 'ATRÁS', danger: true, text: 'Se quita <b>' + esc(x.clave) + '</b> de la lista (por error de carga).', onOk: () => { const l = L.ctlLista(ctlDB(), E.tab), i = l.findIndex((y) => y.id === v); if (i >= 0) l.splice(i, 1); persist(); } }; render(); } }
+    else if (a === 'ct-afadd') {
+      const E = ctlEst(), cc = E.tab === 'cc', nro = (document.getElementById('ct-anro') || {}).value || '', cod = (document.getElementById('ct-acod') || {}).value || '', b = L.ctlDestinoBuscar(ctlDB().destinos, cod);
+      if (!b.ok) return toast(b.error, 4000);
+      if (L.ctlNorm ? L.ctlNorm(nro).length < 2 : String(nro).trim().length < 2) return toast('Escribí el número.', 3000);
+      aplicarAfectados(cc ? [{ clave: nro.trim(), cid: b.dest.cod, cliente: b.dest.nombre }] : [{ clave: nro.trim(), cod: b.dest.cod, dest: b.dest.nombre }], E.tab);
     }
-    else if (a === 'ct-cerrar') {
-      const E = ctlEst(), nro = (document.getElementById('ct-cerrar') || {}).value || '', cc2 = E.tab === 'cc' ? '' : (document.getElementById('ct-cerrar-cod') || {}).value || '', bb = cc2 ? L.ctlDestinoBuscar(ctlDB().destinos, cc2) : null;
-      if (E.tab !== 'cc' && (!bb || !bb.ok)) return toast(bb ? bb.error : 'Escribí el número de cliente.', 4000);
-      const r = L.ctlCerrar(ctlDB(), E.tab, nro, today(), bb ? bb.dest.cod : '');
-      if (!r.ok) return toast(r.error, 4500);
-      if (persist()) { toast('Caso cerrado: ' + r.item.clave, 3500); render(); }
+    else if (a === 'ct-afpaste') {
+      const E = ctlEst(), cc = E.tab === 'cc', tipo = E.tab;
+      (navigator.clipboard && navigator.clipboard.readText ? navigator.clipboard.readText() : Promise.reject()).then((txt) => {
+        const it = L.ctlLeerPartes(txt, ctlDB().destinos); if (!it.length) return toast('No encontré renglones con cliente y ' + (cc ? 'número de factura' : 'remito') + ' en el portapapeles.', 4500);
+        const ok = it.filter((x) => !x.sinCliente).map((x) => (cc ? { clave: x.clave, cid: x.cod, cliente: x.dest } : x)), mal = it.filter((x) => x.sinCliente);
+        const nom = (x) => esc(cc ? x.cliente : x.dest) + ' · ' + esc(x.clave);
+        S.modal = { title: '¿Cargar ' + ok.length + (cc ? ' facturas' : ' partes') + ' afectados?', ok: ok.length ? 'CARGAR' : 'ATRÁS', cancel: ok.length ? 'ATRÁS' : '', text: ok.slice(0, 15).map(nom).join('<br>') + (ok.length > 15 ? '<br>…y ' + (ok.length - 15) + ' más' : '') + (mal.length ? '<br><b style="color:#B3261E">No se cargan (cliente no reconocido):</b><br>' + mal.slice(0, 10).map((x) => '<b style="color:#B3261E">' + esc(x.dest) + ' · ' + esc(x.clave) + '</b>').join('<br>') : ''), onOk: () => { if (ok.length) aplicarAfectados(ok, tipo); } };
+        render();
+      }, () => toast('No pude leer el portapapeles. Copiá la lista y probá de nuevo.', 4500));
     }
     else if (a === 'tk-nuevo') fabricarToken(v);
     else if (a === 'tk-copiar') { const t = S.tokUlt && S.tokUlt.tok; if (t) { (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Token copiado', 2500), () => toast('No se pudo copiar. Anotalo a mano.', 3500)); } }
@@ -3612,7 +3641,7 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
     else if (t.id === 'q') { S.q = t.value; e2x(); refreshList(); }
     else if (t.dataset && t.dataset.tr === 'nro') { const v = t.value.replace(/\D/g, '').slice(0, 20); if (v !== t.value) t.value = v; }
     else if (t.dataset && t.dataset.fact) { const v = t.value.replace(/\D/g, '').slice(0, 6); if (v !== t.value) t.value = v; }
-    else if (t.id === 'ct-cod' || t.id === 'ct-cerrar-cod') { const el = document.getElementById(t.id === 'ct-cod' ? 'ct-pista' : 'ct-pista2'); if (el) el.innerHTML = ctlPista(t.value); }
+    else if (t.id === 'ct-cod' || t.id === 'ct-acod') { const el = document.getElementById(t.id === 'ct-cod' ? 'ct-pista' : 'ct-apista'); if (el) el.innerHTML = ctlPista(t.value); }
     else if (t.dataset && t.dataset.k && !diaBloqueado(S.fecha)) { // vista en vivo de saldos y totales mientras se escribe (se guarda al terminar de editar el campo)
       const n = L.parseAR(t.value); if (isNaN(n)) return;
       const k = t.dataset.k, old = Number((getT(S.fecha, t.dataset.id) || {})[k]) || 0, d = L.r2(n - old), sg = (k === 'compra' || k === 'ajuste') ? 1 : -1;
