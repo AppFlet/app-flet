@@ -1641,7 +1641,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 74;
+  const VERSION = 75;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
@@ -2425,7 +2425,6 @@ ${row('comprobantes', 'Comprobantes', 'Fotos de transferencias, compras, Mercado
 ${window.Licencia && window.Licencia.requerida ? row('licencia', 'Licencia', esc(window.Licencia.resumen()) + ' · tocá para renovar', false) : ''}
 ${row('notas', 'Bitácora', 'Notas del día', false)}
 ${row('pasar', 'Pasar datos entre celulares', 'Enviar cierre, sumar cierre y saldos', false)}
-${row('mail', 'Envío de mail', mailListo() ? 'Activado · PDF al cliente' : 'Para mandar el PDF del historial', false)}
 ${row('control', 'Control de partes dev. y C.c.', 'Remitos y facturas afectados por LLSSA', false)}
 ${row('tokens', 'Tokens y control', 'Autorizaciones del titular', false)}
 ${DB.config.lector ? row('lector', 'Lector de fotos', 'Configurado ✓', false) : ''}
@@ -2609,7 +2608,7 @@ function doPost(e) {
   } catch (err) { return salida({ ok: false, error: String(err) }); }
 }
 function salida(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }`;
-  const mailListo = () => /^https:\/\/script\.google\.com\//.test(String(cfg().mailUrl || ''));
+  const mailListo = () => false; // envío de mail desactivado: el PDF se descarga y se manda por WhatsApp
   function mailCasilla(P) {
     if (!P.mail || !mailListo()) return '';
     const c = DB.clients.find((x) => x.id === P.mail.cid); if (!c || !c.email) return '';
