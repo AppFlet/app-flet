@@ -223,6 +223,8 @@ html,body{overscroll-behavior-y:none}
 .foot .saldocard b{font-weight:900;line-height:1.1;white-space:nowrap;display:block;width:100%}
 .foot .accc{width:100%}.foot .accc .btn.chico{width:100%;padding:0 4px;font-size:13px}
 .foot .accr .btn.acb{height:46px}
+.fx .fbtn{display:flex}
+.btn.fbtn2{display:flex;align-items:center;justify-content:center;flex:1 1 0;min-height:44px;font-size:14px;padding:0 6px}
 </style>
 </head>
 <body>
@@ -1658,7 +1660,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 76;
+  const VERSION = 77;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
@@ -1858,6 +1860,8 @@ html,body{overscroll-behavior-y:none}
       im.src = url;
     });
   }
+  // Dos botones: sacar foto con la cámara / elegir de la galería
+  const fotoBtns = (clave, lock, fecha, cls) => `<label class="btn ghost ${cls || 'fbtn'}${lock ? ' off' : ''}">📷 Sacar foto<input type="file" accept="image/*" capture="environment" hidden data-foto="${clave}"${fecha ? ' data-ff="' + fecha + '"' : ''}${lock ? ' disabled' : ''}></label><label class="btn ghost ${cls || 'fbtn'}${lock ? ' off' : ''}">🖼 Elegir de galería<input type="file" accept="image/*" multiple hidden data-foto="${clave}"${fecha ? ' data-ff="' + fecha + '"' : ''}${lock ? ' disabled' : ''}></label>`;
   async function agregarFotos(files, fecha, clave) {
     let n = 0;
     for (const file of Array.from(files)) {
@@ -1872,6 +1876,7 @@ html,body{overscroll-behavior-y:none}
   }
   function tituloClave(clave) {
     if (clave.indexOf('transf:') === 0) { const c = DB.clients.find((x) => x.id === clave.slice(7)); return 'Transferencia · ' + (c ? c.name : '?'); }
+    if (clave === 'ctl:partes') return 'Control · Partes dev.'; if (clave === 'ctl:cc') return 'Control · C.c.';
     return ({ compra: 'Compras', mercadopago: 'MercadoPago', transferencia: 'Transferencia', efectivo1: 'Efectivo COB 1', efectivo2: 'Efectivo COB 2' })[clave] || clave;
   }
   async function verFotos(fecha, clave, i0) {
@@ -1912,7 +1917,7 @@ html,body{overscroll-behavior-y:none}
       const lockC = diaBloqueado(f) || comprasBloq(f), fv = factDe(f, c.id);
       const factHTML = `<details class="fx"${fv ? ' open' : ''}><summary>${fv ? 'Factura Nº' : 'Factura'}</summary><input type="text" inputmode="numeric" data-fact="${c.id}" placeholder="Nº factura" aria-label="Número de factura (hasta 6 dígitos)" value="${esc(fv)}"${lockC ? ' disabled' : ''}></details>`;
       const tr = trDe(f, c.id), nF = fotosN(f, 'transf:' + c.id), lockT = diaBloqueado(f);
-      const trHTML = `<details class="fx"${tr.banco || tr.nro || nF ? ' open' : ''}><summary>${tr.banco || tr.nro ? esc((tr.banco || '') + (tr.banco && tr.nro ? ' · ' : '') + (tr.nro ? 'Nº ' + tr.nro : '')) : 'Banco y Nº'}</summary><input type="text" list="bancos" data-tr="banco" data-id="${c.id}" placeholder="Banco" aria-label="Banco de la transferencia" value="${esc(tr.banco || '')}"${lockT ? ' disabled' : ''}><input type="text" inputmode="numeric" data-tr="nro" data-id="${c.id}" placeholder="Nº transferencia" aria-label="Número de transferencia" value="${esc(tr.nro || '')}"${lockT ? ' disabled' : ''}><label class="btn sm ghost fbtn${lockT ? ' off' : ''}">📷 Comprobante<input type="file" accept="image/*" multiple hidden data-foto="transf:${c.id}"${lockT ? ' disabled' : ''}></label>${nF ? `<button class="btn sm ghost fbtn" data-a="fotos-ver" data-v="${f}|transf:${c.id}">Ver fotos (${nF})</button>` : ''}</details>`;
+      const trHTML = `<details class="fx"${tr.banco || tr.nro || nF ? ' open' : ''}><summary>${tr.banco || tr.nro ? esc((tr.banco || '') + (tr.banco && tr.nro ? ' · ' : '') + (tr.nro ? 'Nº ' + tr.nro : '')) : 'Banco y Nº'}</summary><input type="text" list="bancos" data-tr="banco" data-id="${c.id}" placeholder="Banco" aria-label="Banco de la transferencia" value="${esc(tr.banco || '')}"${lockT ? ' disabled' : ''}><input type="text" inputmode="numeric" data-tr="nro" data-id="${c.id}" placeholder="Nº transferencia" aria-label="Número de transferencia" value="${esc(tr.nro || '')}"${lockT ? ' disabled' : ''}>${fotoBtns('transf:' + c.id, lockT)}${nF ? `<button class="btn sm ghost fbtn" data-a="fotos-ver" data-v="${f}|transf:${c.id}">Ver fotos (${nF})</button>` : ''}</details>`;
       const fld = (k, lab0, bold) => { const lab = (k === 'efectivo1' || k === 'efectivo2') && micOk() && !diaBloqueado(f) ? lab0.replace('Efectivo', 'Efec.') : lab0; return `<label class="f${(k === 'efectivo1' || k === 'efectivo2') && micOk() && !diaBloqueado(f) ? ' hasmic' : ''}">${lab}${(k === 'efectivo1' || k === 'efectivo2') && micOk() && !diaBloqueado(f) ? `<button type="button" class="micb" data-a="mic-cli" data-v="${c.id}|${k}" aria-label="Dictar importe">🎤</button>` : ''}<input type="text" inputmode="decimal" data-k="${k}" data-id="${c.id}" class="${t && t[k] ? 'has' : ''}" placeholder="0,00" value="${t && t[k] ? L.fmtAR(t[k]) : ''}"${diaBloqueado(f) || (k === 'compra' && comprasBloq(f)) ? ' disabled' : ''}></label>`; };
       return `<section class="card open" aria-label="${esc(c.name)}"><button class="crow" data-a="close"><span class="n">${esc(c.name)}</span><span class="s" style="margin:0">Saldo anterior ${L.fmtAR(antes)}${S.todos ? '' : ' · cerrar ▲'}</span></button>
 <div class="grid"><div class="fcol">${fld('compra', 'Compra')}${factHTML}</div>${fld('efectivo1', 'Efectivo COB 1')}${fld('efectivo2', 'Efectivo COB 2')}${fld('mercadopago', 'MercadoPago')}<div class="fcol">${fld('transferencia', 'Transferencia')}${trHTML}</div>${fld('ajuste', 'Ajuste (+ / −)')}</div>
@@ -2121,6 +2126,7 @@ ${hoyNuevos.length ? '<h2 style="margin-top:14px">Cargados (esperan que Logísti
 <label class="f">${cc ? 'N° de factura' : 'N° de remito'}<input id="ct-anro" type="text" inputmode="numeric" autocomplete="off" placeholder="${cc ? 'Número de factura' : 'Número de remito'}"></label>
 <div class="btns" style="margin-top:8px"><button class="btn green" data-a="ct-afadd">AGREGAR AFECTADO</button><button class="btn ghost" data-a="ct-afpaste">📋 PEGAR LISTA DE AFECTADOS</button></div>
 <p style="margin:8px 0 0"><small>${cc ? 'Para varias: un renglón por factura: CLIENTE y N° de factura (por ejemplo 30000609 4521).' : 'Para varios: un renglón por parte: CLIENTE y REMITO (por ejemplo 30000609 3970).'}</small></p></section>
+${(() => { const k = 'ctl:' + tab, n = fotosN(hoy, k); return `<section class="card sec"><details class="fx"${n ? ' open' : ''}><summary>Fotos de ${cc ? 'C.c.' : 'partes'} de hoy (opcional)${n ? ' · ' + n : ''}</summary><p><small>Sacá o elegí la foto del ${cc ? 'listado de C.c.' : 'listado de partes'}. Queda guardada 30 días en este celular y se ve también en Más → Comprobantes.</small></p><div class="btns">${fotoBtns(k, false, hoy, 'fbtn2')}${n ? `<button class="btn ghost" data-a="fotos-ver" data-v="${hoy}|${k}">VER (${n})</button>` : ''}</div></details></section>`; })()}
 <section class="card sec"><h2>${cc ? 'C.c. pendientes' : 'Partes pendientes'} (${pend.length})</h2>
 ${pend.length ? pend.map((x) => fila(x, `<span class="bdg warn">${Math.max(1, Math.round((dateObj(hoy) - dateObj(x.fecha)) / 86400000))} d</span><button class="chip" data-a="ct-del" data-v="${x.id}" aria-label="Quitar" style="flex:0 0 auto">✕</button>`)).join('') : '<p>No hay pendientes.</p>'}
 </section>
@@ -2266,7 +2272,7 @@ ${lectorCfg() ? `<p>${(P.fotos || []).length ? '<b>' + P.fotos.length + ' foto(s
 ${tit ? '' : '<p style="margin:6px 0 0"><small>🔒 La lista solo se puede pegar del portapapeles. Para escribir o cambiar valores a mano hace falta el PIN del titular.</small></p>'}
 ${(P.campo === 'efectivo1' || P.campo === 'efectivo2') && micOk() && !lk ? `<button class="btn ${S.pegarMic ? 'danger' : 'green'}" data-a="pg-mic" style="width:100%;margin-top:8px">${S.pegarMic ? '⏹ DETENER DICTADO (escuchando…)' : '🎤 DICTAR CLIENTE E IMPORTE'}</button><p style="margin:6px 0 0"><small>Decí el cliente y el importe, uno por vez: "Mansilla treinta mil quinientos". Cada renglón queda en la lista para que lo revises antes de aplicar.</small></p>` : ''}
 <div class="btns" style="margin-top:8px"><button class="btn ghost" data-a="pg-pegar">PEGAR DEL PORTAPAPELES</button>${tit ? '' : '<button class="btn ghost" data-a="pg-editar">✏️ EDITAR (titular)</button>'}</div></section>
-${(() => { const n = fotosN(f, P.campo); return `<section class="card sec"><details class="fx"${n ? ' open' : ''}><summary>Comprobantes de ${esc(pgNombre(P.campo))} (opcional)${n ? ' · ' + n : ''}</summary><p><small>Sacá o elegí la foto del comprobante o de la planilla. Queda guardada en este celular 30 días, junto a este día.</small></p><div class="btns"><label class="btn ghost${lk ? ' off' : ''}" style="display:flex;align-items:center;justify-content:center">📷 AGREGAR FOTO<input type="file" accept="image/*" multiple hidden data-foto="${P.campo}"${lk ? ' disabled' : ''}></label>${n ? `<button class="btn ghost" data-a="fotos-ver" data-v="${f}|${P.campo}">VER (${n})</button>` : ''}</div></details></section>`; })()}</div>
+${(() => { const n = fotosN(f, P.campo); return `<section class="card sec"><details class="fx"${n ? ' open' : ''}><summary>Comprobantes de ${esc(pgNombre(P.campo))} (opcional)${n ? ' · ' + n : ''}</summary><p><small>Sacá o elegí la foto del comprobante o de la planilla. Queda guardada en este celular 30 días, junto a este día.</small></p><div class="btns">${fotoBtns(P.campo, lk)}${n ? `<button class="btn ghost" data-a="fotos-ver" data-v="${f}|${P.campo}">VER (${n})</button>` : ''}</div></details></section>`; })()}</div>
 <div class="foot"><button class="btn green" data-a="pg-leer" style="flex:1${lk ? ';opacity:.4' : ''}"${lk ? ' disabled' : ''}>LEER LISTA</button></div>` + nav();
   }
   function pgResumen(L_) {
@@ -3682,8 +3688,9 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
     const t = e.target;
     if (t.dataset && t.dataset.foto) {
       const fs = t.files; if (!fs || !fs.length) return;
-      if (diaBloqueado(S.fecha)) return toast('El día está guardado. Destrabalo para agregar fotos.', 3500);
-      agregarFotos(fs, S.fecha, t.dataset.foto); return;
+      const ff = t.dataset.ff || S.fecha;
+      if (!t.dataset.ff && diaBloqueado(S.fecha)) return toast('El día está guardado. Destrabalo para agregar fotos.', 3500);
+      agregarFotos(fs, ff, t.dataset.foto); return;
     }
     if (t.dataset && t.dataset.tr) {
       if (diaBloqueado(S.fecha)) { const o = trDe(S.fecha, t.dataset.id); t.value = o[t.dataset.tr] || ''; return toast('El día está guardado. Destrabalo para cambiar la transferencia.', 3500); }
