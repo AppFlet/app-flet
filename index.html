@@ -205,6 +205,18 @@ html,body{overscroll-behavior-y:none}
 .vis-top{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;color:#fff;font-size:15px}.vis-top button{background:none;border:0;color:#fff;font-size:26px;padding:0 8px}
 .vis-img{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:auto}.vis-img img{max-width:100%;max-height:100%;object-fit:contain}
 .vis-bot{display:flex;gap:10px;padding:12px 14px calc(12px + env(safe-area-inset-bottom))}.vis-bot button{flex:1;height:48px;border-radius:12px;border:0;font-size:18px;font-weight:800;background:#1B6468;color:#fff}.vis-bot button:disabled{opacity:.35}.vis-bot .vis-del{background:#B3261E;font-size:15px}
+
+.foot .saldoancho{width:100%;flex:none;padding:3px 10px;flex-direction:row;align-items:center;justify-content:space-between}
+.foot .saldoancho b{font-size:19px}
+.accrow{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:6px;align-items:center;width:100%}
+.accc{display:flex;justify-content:center}
+.accc .btn{flex:0 0 auto;min-height:44px;padding:0 18px;font-size:14px}
+.accr{display:flex;flex-direction:column;gap:4px;min-width:0}
+.accr .btn.acb{flex:0 0 auto;width:100%;min-height:38px;padding:3px 4px;font-size:11.5px;line-height:1.1}
+.accr .btn.acb small{font-size:9.5px;margin-top:0}
+.accr:empty{display:none}
+.foot .accc .btn.chico{min-height:46px;height:46px;padding:0 16px;font-size:14px;white-space:nowrap}
+.foot .accr .btn.acb{min-height:46px}
 </style>
 </head>
 <body>
@@ -1623,7 +1635,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 72;
+  const VERSION = 73;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
@@ -1906,7 +1918,7 @@ html,body{overscroll-behavior-y:none}
     const t = dayTotals();
     const s0 = L.saldoTotal(DB, S.fecha, false), s1 = L.saldoTotal(DB, S.fecha, true);
     const btn = diaBloqueado(S.fecha) ? '<button class="btn ghost chico" data-a="destrabar">🔒 DESTRABAR</button>' : '<button class="btn green chico" data-a="guardar">GUARDAR DÍA</button>';
-    return `<div class="toprow"><button class="saldot saldobtn" data-a="saldototal" aria-label="Ver cómo se calcula el Saldo Total"><span>Saldo Total ▸</span><b id="tot-saldo">${L.fmtAR(s1)}</b></button>${btn}</div><div class="tots"><div class="t">Compras<b id="tot-compras">${L.fmtAR(t.compras)}</b></div><div class="t">EFECTIVO<b id="tot-efectivo">${L.fmtAR(L.r2(t.efectivo1 + t.efectivo2))}</b></div><div class="t">MP DÍA<b id="tot-mp">${L.fmtAR(t.mercadopago)}</b></div><div class="t">TRANSFER.<b id="tot-transf">${L.fmtAR(t.transferencia)}</b></div></div>`;
+    return `<button class="saldot saldobtn saldoancho" data-a="saldototal" aria-label="Ver cómo se calcula el Saldo Total"><span>Saldo Total ▸</span><b id="tot-saldo">${L.fmtAR(s1)}</b></button><div class="accrow"><div></div><div class="accc">${btn}</div><div class="accr" id="ccb">${(lastCcb = comprasBanner())}</div></div><div class="tots"><div class="t">Compras<b id="tot-compras">${L.fmtAR(t.compras)}</b></div><div class="t">EFECTIVO<b id="tot-efectivo">${L.fmtAR(L.r2(t.efectivo1 + t.efectivo2))}</b></div><div class="t">MP DÍA<b id="tot-mp">${L.fmtAR(t.mercadopago)}</b></div><div class="t">TRANSFER.<b id="tot-transf">${L.fmtAR(t.transferencia)}</b></div></div>`;
   }
 
   function lockBanner() {
@@ -2104,7 +2116,6 @@ ${afect.length ? afect.slice(0, 40).map((x) => fila(x)).join('') + (afect.length
   function viewCierre() {
     return header('Cierre del día', true) +
       limpiezaBanner() + (diaBloqueado(S.fecha) ? lockBanner() : '') +
-      '<div class="acts">' + respaldoBanner() + '<div id="ccb" style="display:contents">' + (lastCcb = comprasBanner()) + '</div></div>' +
       `<div class="btnrow"><button class="btn sm ghost" data-a="pg-abrir">📋 Pegar</button><button class="btn sm filt ${S.solo ? 'on' : 'ghost'}" data-a="solo" aria-pressed="${S.solo}">${S.solo ? 'Con saldo' : 'Todos'}</button><button class="btn sm ${S.todos ? 'on' : 'ghost'}" data-a="todos" aria-pressed="${S.todos}">${S.todos ? 'Cerrar todos' : 'Abrir todos'}</button><button class="btn sm ${(S.busq || S.q) ? 'on' : 'ghost'}" data-a="busq" aria-pressed="${!!(S.busq || S.q)}">🔍 Buscar</button></div>${(S.busq || S.q) ? `<div class="search"><div class="qw"><input id="q" type="text" inputmode="search" autocomplete="off" placeholder="Buscar cliente" aria-label="Buscar cliente" value="${esc(S.q)}"><button class="qx" data-a="qclear" aria-label="Cerrar búsqueda">✕</button></div></div>` : ''}` +
       `<div class="body" id="list">${listHTML()}</div><button class="upbtn" data-a="arriba" aria-label="Volver arriba" hidden>↑</button><div class="foot" id="foot">${footHTML()}</div>` + nav();
   }
