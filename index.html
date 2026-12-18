@@ -1660,7 +1660,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 77;
+  const VERSION = 78;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
@@ -1862,6 +1862,7 @@ html,body{overscroll-behavior-y:none}
   }
   // Dos botones: sacar foto con la cámara / elegir de la galería
   const fotoBtns = (clave, lock, fecha, cls) => `<label class="btn ghost ${cls || 'fbtn'}${lock ? ' off' : ''}">📷 Sacar foto<input type="file" accept="image/*" capture="environment" hidden data-foto="${clave}"${fecha ? ' data-ff="' + fecha + '"' : ''}${lock ? ' disabled' : ''}></label><label class="btn ghost ${cls || 'fbtn'}${lock ? ' off' : ''}">🖼 Elegir de galería<input type="file" accept="image/*" multiple hidden data-foto="${clave}"${fecha ? ' data-ff="' + fecha + '"' : ''}${lock ? ' disabled' : ''}></label>`;
+  const fotoLock = (f, clave) => (String(clave).indexOf('dep:') === 0 ? recBloq((DB.arqueo || {})[f]) : String(clave).indexOf('ctl:') === 0 ? false : diaBloqueado(f));
   async function agregarFotos(files, fecha, clave) {
     let n = 0;
     for (const file of Array.from(files)) {
@@ -1876,6 +1877,7 @@ html,body{overscroll-behavior-y:none}
   }
   function tituloClave(clave) {
     if (clave.indexOf('transf:') === 0) { const c = DB.clients.find((x) => x.id === clave.slice(7)); return 'Transferencia · ' + (c ? c.name : '?'); }
+    if (clave === 'dep:gen') return 'Depósito efectivo'; if (clave === 'dep:1') return 'Depósito COB 1'; if (clave === 'dep:2') return 'Depósito COB 2';
     if (clave === 'ctl:partes') return 'Control · Partes dev.'; if (clave === 'ctl:cc') return 'Control · C.c.';
     return ({ compra: 'Compras', mercadopago: 'MercadoPago', transferencia: 'Transferencia', efectivo1: 'Efectivo COB 1', efectivo2: 'Efectivo COB 2' })[clave] || clave;
   }
@@ -2160,6 +2162,7 @@ ${afect.length ? afect.slice(0, 40).map((x) => fila(x)).join('') + (afect.length
 
   // ---------- Pegar lista ----------
   const PG_CAMPOS = [['compra', 'Compras'], ['mercadopago', 'MercadoPago'], ['transferencia', 'Transferencia'], ['efectivo1', 'Efec Cob 1'], ['efectivo2', 'Efec Cob 2']];
+  const PG_CARGAR = { compra: 'CARGAR COMPRAS', mercadopago: 'CARGAR MP', transferencia: 'CARGAR TRANSF.', efectivo1: 'CARGAR EFECTIVO', efectivo2: 'CARGAR EFECTIVO' };
   const pgNombre = (k) => (PG_CAMPOS.find((x) => x[0] === k) || [0, k])[1];
   function pgInstrucciones(campo) {
     const fmt = 'Respondé SOLO con una lista, un cliente por renglón, con este formato exacto: NOMBRE;MONTO (monto con coma decimal y sin el signo $, por ejemplo ACOSTA;12345,67). Usá los nombres de mi lista cuando coincidan. Al final agregá un renglón: TOTAL;suma de todos los montos.';
@@ -2259,21 +2262,21 @@ ${c ? `<section class="card sec"><h2>Para el titular</h2><button class="btn ghos
 ${lk ? (lkC && !diaBloqueado(f) ? '<div class="banner"><b>Las compras de ' + esc(fechaLarga(f)) + ' ya están confirmadas.</b> Solo el titular puede destrabarlas desde Cierre.</div>' : '<div class="banner"><b>El día ' + esc(fechaLarga(f)) + ' está guardado.</b> Volvé a Cierre y destrabalo antes de pegar una lista.</div>') : ''}
 <section class="card sec"><h2>1. ¿Qué lista es?</h2><div class="chips">${PG_CAMPOS.map((x) => `<button class="btn sm ${P.campo === x[0] ? 'on' : 'ghost'}" data-a="pg-campo" data-v="${x[0]}">${x[1]}</button>`).join('')}</div>
 <p style="margin:10px 0 0">Se carga en <b>${esc(fechaLarga(f))}</b>.</p></section>
-<section class="card sec"><h2>2. ${lectorCfg() ? 'Sacá la foto' : 'Leé la foto con Claude'}</h2>
+<section class="card sec"><h2>2. Revisá o pegá la lista</h2>
+<textarea id="pg-txt" rows="8" placeholder="ACOSTA;12345,67&#10;ANDRADA;5000,00&#10;TOTAL;17345,67" style="width:100%;border-radius:12px;border:1px solid #C9D3D0;padding:10px;font:14px ui-monospace,Menlo,Consolas,monospace"${tit ? '' : ' readonly'}>${esc(P.texto || '')}</textarea>
+${tit ? '' : '<p style="margin:6px 0 0"><small>🔒 La lista solo se puede pegar del portapapeles. Para escribir o cambiar valores a mano hace falta el PIN del titular.</small></p>'}
+${micOk() && !lk ? `<button class="btn ${S.pegarMic ? 'danger' : 'green'}" data-a="pg-mic" style="width:100%;margin-top:8px">${S.pegarMic ? '⏹ DETENER DICTADO (escuchando…)' : '🎤 DICTAR CLIENTE E IMPORTE'}</button><p style="margin:6px 0 0"><small>Decí el cliente y el importe, uno por vez: "Mansilla treinta mil quinientos". Cada renglón queda en la lista para que lo revises antes de aplicar.</small></p>` : ''}
+<div class="btns" style="margin-top:8px"><button class="btn ghost" data-a="pg-pegar">${PG_CARGAR[P.campo] || 'CARGAR LISTA'}</button>${tit ? '' : '<button class="btn ghost" data-a="pg-editar">✏️ EDITAR (titular)</button>'}</div></section>
+${(() => { const n = fotosN(f, P.campo); return `<section class="card sec"><details class="fx"${n ? ' open' : ''}><summary>Comprobantes de ${esc(pgNombre(P.campo))} (opcional)${n ? ' · ' + n : ''}</summary><p><small>Sacá o elegí la foto del comprobante o de la planilla. Queda guardada en este celular 30 días, junto a este día.</small></p><div class="btns">${fotoBtns(P.campo, lk)}${n ? `<button class="btn ghost" data-a="fotos-ver" data-v="${f}|${P.campo}">VER (${n})</button>` : ''}</div></details></section>`; })()}
+<button class="btn green" data-a="pg-leer" style="width:100%${lk ? ';opacity:.4' : ''}"${lk ? ' disabled' : ''}>LEER LISTA</button>
+<section class="card sec"><h2>3. ${lectorCfg() ? 'Sacá la foto' : 'Leé la foto con Claude'}</h2>
 ${lectorCfg() ? `<p>${(P.fotos || []).length ? '<b>' + P.fotos.length + ' foto(s) lista(s).</b> Podés agregar otra si la planilla tiene más hojas.' : 'Sacá la foto de la planilla. Si tiene varias hojas, sacá una foto de cada una.'}</p>
 <div class="btns"><button class="btn ghost" data-a="pg-foto"${P.leyendo ? ' disabled' : ''}>📷 ${(P.fotos || []).length ? 'AGREGAR OTRA FOTO' : 'SACAR FOTO / ELEGIR'}</button>${(P.fotos || []).length ? '<button class="btn ghost" data-a="pg-fotoborrar">QUITAR FOTOS</button>' : ''}</div>
 <button class="btn green" data-a="pg-leerfotos" style="width:100%;margin-top:8px${P.leyendo || !(P.fotos || []).length ? ';opacity:.4' : ''}"${P.leyendo || !(P.fotos || []).length ? ' disabled' : ''}>${P.leyendo ? 'LEYENDO… (puede tardar 20 segundos)' : 'LEER FOTO CON IA'}</button>
 <input id="pg-foto" type="file" accept="image/*" multiple hidden>
 <details style="margin-top:12px"><summary><small>Alternativa: usar la app de Claude a mano</small></summary><p>Abrí tu proyecto de Claude, mandale la foto y copiá la lista que te devuelva.</p>
-<button class="btn ghost" data-a="pg-copiar" style="width:100%">COPIAR INSTRUCCIONES PARA CLAUDE</button></details>` : `<p>Abrí tu proyecto de Claude, mandale la foto y copiá la lista que te devuelva. Después pegala abajo.</p>
-<button class="btn ghost" data-a="pg-copiar" style="width:100%">COPIAR INSTRUCCIONES PARA CLAUDE (si las necesitás)</button>`}</section>
-<section class="card sec"><h2>3. Revisá o pegá la lista</h2>
-<textarea id="pg-txt" rows="8" placeholder="ACOSTA;12345,67&#10;ANDRADA;5000,00&#10;TOTAL;17345,67" style="width:100%;border-radius:12px;border:1px solid #C9D3D0;padding:10px;font:14px ui-monospace,Menlo,Consolas,monospace"${tit ? '' : ' readonly'}>${esc(P.texto || '')}</textarea>
-${tit ? '' : '<p style="margin:6px 0 0"><small>🔒 La lista solo se puede pegar del portapapeles. Para escribir o cambiar valores a mano hace falta el PIN del titular.</small></p>'}
-${(P.campo === 'efectivo1' || P.campo === 'efectivo2') && micOk() && !lk ? `<button class="btn ${S.pegarMic ? 'danger' : 'green'}" data-a="pg-mic" style="width:100%;margin-top:8px">${S.pegarMic ? '⏹ DETENER DICTADO (escuchando…)' : '🎤 DICTAR CLIENTE E IMPORTE'}</button><p style="margin:6px 0 0"><small>Decí el cliente y el importe, uno por vez: "Mansilla treinta mil quinientos". Cada renglón queda en la lista para que lo revises antes de aplicar.</small></p>` : ''}
-<div class="btns" style="margin-top:8px"><button class="btn ghost" data-a="pg-pegar">PEGAR DEL PORTAPAPELES</button>${tit ? '' : '<button class="btn ghost" data-a="pg-editar">✏️ EDITAR (titular)</button>'}</div></section>
-${(() => { const n = fotosN(f, P.campo); return `<section class="card sec"><details class="fx"${n ? ' open' : ''}><summary>Comprobantes de ${esc(pgNombre(P.campo))} (opcional)${n ? ' · ' + n : ''}</summary><p><small>Sacá o elegí la foto del comprobante o de la planilla. Queda guardada en este celular 30 días, junto a este día.</small></p><div class="btns">${fotoBtns(P.campo, lk)}${n ? `<button class="btn ghost" data-a="fotos-ver" data-v="${f}|${P.campo}">VER (${n})</button>` : ''}</div></details></section>`; })()}</div>
-<div class="foot"><button class="btn green" data-a="pg-leer" style="flex:1${lk ? ';opacity:.4' : ''}"${lk ? ' disabled' : ''}>LEER LISTA</button></div>` + nav();
+<button class="btn ghost" data-a="pg-copiar" style="width:100%">COPIAR INSTRUCCIONES PARA CLAUDE</button></details>` : `<p>Abrí tu proyecto de Claude, mandale la foto y copiá la lista que te devuelva. Después pegala en el paso 2.</p>
+<button class="btn ghost" data-a="pg-copiar" style="width:100%">COPIAR INSTRUCCIONES PARA CLAUDE (si las necesitás)</button>`}</section></div>` + nav();
   }
   function pgResumen(L_) {
     const asig = L_.filas.filter((x) => x.id && x.estado !== 'omitir');
@@ -2930,6 +2933,7 @@ ${nuevo ? '' : `<button class="btn ${c.active === false ? 'ghost' : 'red'}" data
 
   // ---------- Arqueo ----------
   const fv = (n) => (n ? L.fmtAR(n) : '');
+  const arqFoto = (clave, f, lk) => { const n = fotosN(f, clave); return `<details class="fx"${n ? ' open' : ''}><summary>📷 Comprobante${n ? ' · ' + n : ''}</summary><div class="btns">${fotoBtns(clave, lk, f, 'fbtn2')}${n ? `<button class="btn ghost" data-a="fotos-ver" data-v="${f}|${clave}">VER (${n})</button>` : ''}</div></details>`; };
   const inp = (id, lab, val, attr, extra) => `<label class="f">${lab}<input type="text" inputmode="decimal" id="${id}" ${attr} placeholder="0,00" value="${val}" ${extra || ''} class="ed ${val ? 'has' : ''}"></label>`;
   function difBadge(n, pos, neg) {
     if (Math.abs(n) < 0.005) return '<span class="bdg okb">Cierra</span>';
@@ -2970,17 +2974,17 @@ ${nuevo ? '' : `<button class="btn ${c.active === false ? 'ghost' : 'red'}" data
     const html = header('Arqueo', true) + `<div class="body">${lk ? bannerBloq(DB.arqueo[f], 'adestr') : ''}
 <section class="card sec"><h2>Arqueo del día</h2>
 ${line('Total cobrado', cobrado(t))}<p class="arsub">Efectivo COB 1 + Efectivo COB 2 + MercadoPago + Transferencia (del Cierre)</p>
-${inp('ar-gen', '− Depósito efectivo', fv(rec.depositadoGeneral), 'data-arq="gen"', rec.depositadoGeneral != null && DB.arqueo[f] ? 'data-touched="1"' : '')}
+${inp('ar-gen', '− Depósito efectivo', fv(rec.depositadoGeneral), 'data-arq="gen"', rec.depositadoGeneral != null && DB.arqueo[f] ? 'data-touched="1"' : '')}${arqFoto('dep:gen', f, lk)}
 ${line('− MercadoPago', t.mercadopago)}${line('− Transferencia', t.transferencia)}
 ${inp('ar-nf', '− Retiro', fv(rec.retiroNF), 'data-arq="1"')}
 <div id="ar-cuadra" class="arsub" style="margin:2px 0 6px">${cuadraHTML(rec)}</div>
 ${R('= Diferencia (si da 0, cierra)', 'ar-rdg', x.dg, true)}${R('Acumulado', 'ar-rag', L.r2(p.g + x.dg))}
 <p class="arsub">El depósito se completa solo (depósito COB 1 + COB 2 − retiro). Si el banco te dio otro número, escribilo. Este depósito es el que pasa a Logística como efectivo depositado, sin descontar el retiro.</p></section>
 <section class="card sec"><h2>Cobrador 1</h2>${line('Cobrado', t.efectivo1)}
-${inp('ar-d1', '− Depositado', fv(rec.depositado1), 'data-arq="1"')}
+${inp('ar-d1', '− Depositado', fv(rec.depositado1), 'data-arq="1"')}${arqFoto('dep:1', f, lk)}
 ${R('= Diferencia', 'ar-rd1', x.d1)}${R('Acumulado', 'ar-ra1', L.r2(p.c1 + x.d1))}</section>
 <section class="card sec"><h2>Cobrador 2</h2>${line('Cobrado', t.efectivo2)}
-${inp('ar-d2', '− Depositado', fv(rec.depositado2), 'data-arq="1"')}
+${inp('ar-d2', '− Depositado', fv(rec.depositado2), 'data-arq="1"')}${arqFoto('dep:2', f, lk)}
 ${R('= Diferencia', 'ar-rd2', x.d2)}${R('Acumulado', 'ar-ra2', L.r2(p.c2 + x.d2))}</section>
 <p class="arsub" style="padding:0 6px">"Faltan" = se cobró más de lo que se depositó. "Sobran" = se depositó de más.</p>
 <details class="card sec det"><summary>Ver el acumulado día por día</summary>${detalleArqueoHTML()}</details></div>
@@ -3118,16 +3122,35 @@ ${un ? '<button class="btn" data-a="p-saldos" style="width:100%">ENVIAR DATOS</b
 <h2 style="margin-top:16px">Recibir datos del titular</h2><p>Abrí el archivo que mandó el titular. Se actualizan los saldos y los días corregidos. Lo que ya cargaste hoy sin guardar no se pierde.<br><small>Si el archivo no aparece: en WhatsApp tocalo y guardalo (⋮ → Guardar / Compartir → Guardar en el dispositivo), y en la lista de archivos buscalo en <b>Recientes</b> o en <b>Descargas</b>.</small></p>
 <label class="btn ghost" style="display:flex;align-items:center;justify-content:center;width:100%">ELEGIR ARCHIVO<input id="file-s" type="file" hidden></label></section></div>` + nav();
   }
-  function enviarCierre(motivo) {
+  async function enviarCierre(motivo) {
     const f = S.fecha, c = L.armarCierre(DB, f, S.name), pend = cambiosPend(f);
     if (DB.envios && DB.envios[f]) { c.cambios = pend.df; c.reubic = pend.reub; c.motivo = motivo || ''; }
     if (DB.facturas && DB.facturas[f]) c.facturas = DB.facturas[f];
+    if (DB.transf && DB.transf[f]) c.transf = DB.transf[f];
+    try { // fotos de comprobantes del día (viajan con el cierre)
+      const ix = (DB.fotosIdx || {})[f] || {}, ids = [].concat(...Object.keys(ix).map((k) => ix[k]));
+      if (ids.length) { const fs = await fotosPorIds(ids); if (fs.length) { c.fotosIdx = ix; c.fotos = fs; } }
+    } catch (e) { /* si falla, el cierre sale igual sin fotos */ }
     const aut = (DB.autLog || []).filter((x) => x.fecha === f); if (aut.length) c.destrabes = aut.slice(-12);
     const nom = 'cierre-' + f + '-' + (S.name || 'equipo').replace(/[^\wÁÉÍÓÚÑáéíóúñ-]/g, '') + '.json';
     DB.envios = DB.envios || {}; DB.envios[f] = { el: new Date().toISOString(), dia: c.dia }; persist(); render();
     const txt = JSON.stringify(c);
     if (S.soloTexto) { S.soloTexto = false; copiarTexto(txt, 'Cierre copiado. Abrí WhatsApp, tu chat con el titular, y pegalo.'); return; }
     entregar(nom, new Blob([JSON.stringify(c, null, 2)], { type: 'application/json' }), 'Cierre guardado en Descargas. Mandalo por WhatsApp.', txt);
+  }
+  // Suma las fotos que trae un cierre (solo las que este celular no tiene)
+  async function sumarFotosCierre(c) {
+    if (!Array.isArray(c.fotos) || !c.fotos.length) return;
+    try {
+      const ya = new Set((await fotosTodas()).map((x) => x.id)); let n = 0;
+      for (const r of c.fotos) {
+        if (!r || !r.id || r.fecha !== c.fecha || typeof r.data !== 'string' || r.data.indexOf('data:image/') !== 0 || typeof r.clave !== 'string' || ya.has(r.id)) continue;
+        await fotoPut({ id: r.id, fecha: r.fecha, clave: r.clave, ts: r.ts || Date.now(), data: r.data });
+        const ix = ((DB.fotosIdx = DB.fotosIdx || {})[r.fecha] = DB.fotosIdx[r.fecha] || {}), a = (ix[r.clave] = ix[r.clave] || []);
+        if (a.indexOf(r.id) < 0) a.push(r.id); n++;
+      }
+      if (n) { persist(); render(); toast(n + ' foto(s) de comprobantes sumada(s)', 3500); }
+    } catch (e) { toast('No se pudieron guardar las fotos del cierre.', 4500); }
   }
   function enviarSaldos() {
     const d = Object.assign(datosCompletos(), { tipo: 'saldos-r284' });
@@ -3182,10 +3205,10 @@ ${un ? '<button class="btn" data-a="p-saldos" style="width:100%">ENVIAR DATOS</b
       const dest = Array.isArray(c.destrabes) ? c.destrabes : [];
       const hh = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }); };
       const destTxt = dest.length ? `<span style="display:block;border:1px solid #E07B00;border-radius:12px;background:#FFF3E0;text-align:left;margin:8px 0;padding:10px;font-size:15px"><b style="color:#9A5600">🔓 Destrabes en este día</b>${dest.map((x) => '<br>• ' + esc(hh(x.el)) + ' · ' + esc(x.por || '?') + ' · ' + esc(x.que || 'autorización') + ' (' + esc(x.via || '') + ')').join('')}<br><small>Controlá que los cambios de arriba sean solo los que correspondían.</small></span>` : '';
-      const hay = camb.length || p.agregados.length || p.completados.length || p.arqueo === 'agregado' || p.logistica === 'agregado' || p.arqueo === 'completado' || p.logistica === 'completado';
+      const hay = (Array.isArray(c.fotos) && c.fotos.length) || camb.length || p.agregados.length || p.completados.length || p.arqueo === 'agregado' || p.logistica === 'agregado' || p.arqueo === 'completado' || p.logistica === 'completado';
       S.modal = { title: camb.length || reub.length ? 'Cierre con cambios' : '¿Sumar este cierre?', ok: hay ? (camb.length ? 'APLICAR' : 'SUMAR') : 'ENTENDIDO', danger: false,
-        text: `Cierre del <b>${esc(fechaLarga(c.fecha))}</b> mandado por <b>${esc(c.de || '?')}</b>.${cambTxt}${destTxt}<br><br>Se agregan <b>${p.agregados.length}</b> clientes${p.arqueo === 'agregado' ? ' + arqueo' : ''}${p.logistica === 'agregado' ? ' + logística' : ''}.${p.completados.length || p.arqueo === 'completado' || p.logistica === 'completado' ? `<br>Se completan datos que faltaban en <b>${p.completados.length}</b> clientes${p.arqueo === 'completado' ? ' + arqueo' : ''}${p.logistica === 'completado' ? ' + logística' : ''}.` : ''}<br>Ya estaban iguales: ${p.iguales.length}.${lst('Ya tenían otro dato (queda lo tuyo)', p.conflictos)}${p.arqueo === 'conflicto' ? '<br>El arqueo ya tenía otro dato (queda el tuyo).' : ''}${p.logistica === 'conflicto' ? '<br>La logística ya tenía otro dato (queda la tuya).' : ''}${lst('Clientes que no existen acá (no se suman)', p.desconocidos)}`,
-        onOk: () => { if (!hay) return; L.sumarCierre(DB, c, true); L.aplicarCambios(DB, c.fecha, camb); if (c.facturas && typeof c.facturas === 'object') Object.keys(c.facturas).forEach((id) => { if (!factDe(c.fecha, id)) setFact(c.fecha, id, c.facturas[id]); }); S.fecha = c.fecha; if (persist()) toast('Cierre sumado', 3500); } };
+        text: `Cierre del <b>${esc(fechaLarga(c.fecha))}</b> mandado por <b>${esc(c.de || '?')}</b>.${cambTxt}${destTxt}<br><br>Se agregan <b>${p.agregados.length}</b> clientes${p.arqueo === 'agregado' ? ' + arqueo' : ''}${p.logistica === 'agregado' ? ' + logística' : ''}.${p.completados.length || p.arqueo === 'completado' || p.logistica === 'completado' ? `<br>Se completan datos que faltaban en <b>${p.completados.length}</b> clientes${p.arqueo === 'completado' ? ' + arqueo' : ''}${p.logistica === 'completado' ? ' + logística' : ''}.` : ''}<br>${Array.isArray(c.fotos) && c.fotos.length ? '<br>Trae <b>' + c.fotos.length + ' foto(s)</b> de comprobantes.' : ''}<br>Ya estaban iguales: ${p.iguales.length}.${lst('Ya tenían otro dato (queda lo tuyo)', p.conflictos)}${p.arqueo === 'conflicto' ? '<br>El arqueo ya tenía otro dato (queda el tuyo).' : ''}${p.logistica === 'conflicto' ? '<br>La logística ya tenía otro dato (queda la tuya).' : ''}${lst('Clientes que no existen acá (no se suman)', p.desconocidos)}`,
+        onOk: () => { if (!hay) return; L.sumarCierre(DB, c, true); L.aplicarCambios(DB, c.fecha, camb); if (c.facturas && typeof c.facturas === 'object') Object.keys(c.facturas).forEach((id) => { if (!factDe(c.fecha, id)) setFact(c.fecha, id, c.facturas[id]); }); if (c.transf && typeof c.transf === 'object') Object.keys(c.transf).forEach((id) => { const o = c.transf[id] || {}, t0 = trDe(c.fecha, id); if (!t0.banco && o.banco) setTr(c.fecha, id, 'banco', o.banco); if (!t0.nro && o.nro) setTr(c.fecha, id, 'nro', o.nro); }); S.fecha = c.fecha; if (persist()) toast('Cierre sumado', 3500); sumarFotosCierre(c); } };
       render();
     }
   }
@@ -3495,7 +3518,7 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
     else if (a === 'vis-del' && S.vis) {
       const V = S.vis, rec = V.data[V.i];
       const borrar = () => { S.modal = { title: '¿Borrar esta foto?', ok: 'BORRAR', cancel: 'ATRÁS', danger: true, text: 'Se borra del celular. No se puede deshacer.', onOk: async () => { try { await fotoDel(rec.id); } catch (e) {} const a2 = (((DB.fotosIdx || {})[V.fecha] || {})[V.clave] || []); const k = a2.indexOf(rec.id); if (k >= 0) a2.splice(k, 1); if (!a2.length && DB.fotosIdx[V.fecha]) { delete DB.fotosIdx[V.fecha][V.clave]; if (!Object.keys(DB.fotosIdx[V.fecha]).length) delete DB.fotosIdx[V.fecha]; } persist(); toast('Foto borrada', 2500); verFotos(V.fecha, V.clave, V.i); } }; render(); };
-      if (diaBloqueado(V.fecha)) autorizar(borrar, 'Borrar foto de comprobante'); else borrar();
+      if (fotoLock(V.fecha, V.clave)) autorizar(borrar, 'Borrar foto de comprobante'); else borrar();
     }
     else if (a === 'hfact') {
       const d = v, id = S.selCli, nm = (DB.clients.find((x) => x.id === id) || {}).name || '';
@@ -3689,7 +3712,7 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
     if (t.dataset && t.dataset.foto) {
       const fs = t.files; if (!fs || !fs.length) return;
       const ff = t.dataset.ff || S.fecha;
-      if (!t.dataset.ff && diaBloqueado(S.fecha)) return toast('El día está guardado. Destrabalo para agregar fotos.', 3500);
+      if (!t.dataset.ff && fotoLock(S.fecha, t.dataset.foto)) return toast('Está guardado. Destrabalo para agregar fotos.', 3500);
       agregarFotos(fs, ff, t.dataset.foto); return;
     }
     if (t.dataset && t.dataset.tr) {
