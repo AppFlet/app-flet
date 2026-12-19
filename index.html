@@ -1660,7 +1660,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 78;
+  const VERSION = 80;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
@@ -2268,7 +2268,7 @@ ${tit ? '' : '<p style="margin:6px 0 0"><small>🔒 La lista solo se puede pegar
 ${micOk() && !lk ? `<button class="btn ${S.pegarMic ? 'danger' : 'green'}" data-a="pg-mic" style="width:100%;margin-top:8px">${S.pegarMic ? '⏹ DETENER DICTADO (escuchando…)' : '🎤 DICTAR CLIENTE E IMPORTE'}</button><p style="margin:6px 0 0"><small>Decí el cliente y el importe, uno por vez: "Mansilla treinta mil quinientos". Cada renglón queda en la lista para que lo revises antes de aplicar.</small></p>` : ''}
 <div class="btns" style="margin-top:8px"><button class="btn ghost" data-a="pg-pegar">${PG_CARGAR[P.campo] || 'CARGAR LISTA'}</button>${tit ? '' : '<button class="btn ghost" data-a="pg-editar">✏️ EDITAR (titular)</button>'}</div></section>
 ${(() => { const n = fotosN(f, P.campo); return `<section class="card sec"><details class="fx"${n ? ' open' : ''}><summary>Comprobantes de ${esc(pgNombre(P.campo))} (opcional)${n ? ' · ' + n : ''}</summary><p><small>Sacá o elegí la foto del comprobante o de la planilla. Queda guardada en este celular 30 días, junto a este día.</small></p><div class="btns">${fotoBtns(P.campo, lk)}${n ? `<button class="btn ghost" data-a="fotos-ver" data-v="${f}|${P.campo}">VER (${n})</button>` : ''}</div></details></section>`; })()}
-<button class="btn green" data-a="pg-leer" style="width:100%${lk ? ';opacity:.4' : ''}"${lk ? ' disabled' : ''}>LEER LISTA</button>
+<button class="btn green" data-a="pg-leer" style="width:100%;height:56px;min-height:56px;font-size:17px;margin:2px 0 12px${lk ? ';opacity:.4' : ''}"${lk ? ' disabled' : ''}>LEER LISTA</button>
 <section class="card sec"><h2>3. ${lectorCfg() ? 'Sacá la foto' : 'Leé la foto con Claude'}</h2>
 ${lectorCfg() ? `<p>${(P.fotos || []).length ? '<b>' + P.fotos.length + ' foto(s) lista(s).</b> Podés agregar otra si la planilla tiene más hojas.' : 'Sacá la foto de la planilla. Si tiene varias hojas, sacá una foto de cada una.'}</p>
 <div class="btns"><button class="btn ghost" data-a="pg-foto"${P.leyendo ? ' disabled' : ''}>📷 ${(P.fotos || []).length ? 'AGREGAR OTRA FOTO' : 'SACAR FOTO / ELEGIR'}</button>${(P.fotos || []).length ? '<button class="btn ghost" data-a="pg-fotoborrar">QUITAR FOTOS</button>' : ''}</div>
@@ -2797,7 +2797,7 @@ ${nuevo ? '' : `<button class="btn ${c.active === false ? 'ghost' : 'red'}" data
     const m = S.modal;
     const pins = m.pin ? `<input id="mpin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="PIN" placeholder="PIN de 4 números" style="height:52px;border-radius:12px;border:1px solid #C9D3D0;padding:0 14px;font-size:22px;letter-spacing:6px;text-align:center">${m.pin === 2 ? '<input id="mpin2" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="Repetir PIN" placeholder="Repetilo" style="height:52px;border-radius:12px;border:1px solid #C9D3D0;padding:0 14px;font-size:22px;letter-spacing:6px;text-align:center">' : ''}<div id="merr" role="alert" style="color:#B3261E;font-weight:700;min-height:18px;font-size:14px"></div>` : '';
     const txt = m.txt ? `<input id="mtxt" type="text" autocomplete="off" autocapitalize="characters" aria-label="${esc(m.txt.ph || '')}" placeholder="${esc(m.txt.ph || '')}"${m.txt.im ? ` inputmode="${m.txt.im}"` : ''} value="${esc(m.txt.val || '')}" style="height:52px;border-radius:12px;border:1px solid #C9D3D0;padding:0 14px;font-size:20px;text-align:center;letter-spacing:1px"><div id="merr" role="alert" style="color:#B3261E;font-weight:700;min-height:18px;font-size:14px"></div>` : '';
-    return `<div class="modal" role="dialog" aria-modal="true" aria-label="${esc(m.title)}"><div class="box"><h3>${esc(m.title)}</h3><p>${m.text}</p>${pins}${txt}<div class="btns"><button class="btn ghost" data-a="m-no">${esc(m.cancel || 'ATRÁS')}</button><button class="btn ${m.danger ? 'red' : 'green'}" data-a="m-ok">${esc(m.ok)}</button></div></div></div>`;
+    return `<div class="modal" role="dialog" aria-modal="true" aria-label="${esc(m.title)}"><div class="box"><h3>${esc(m.title)}</h3><p>${m.text}</p>${pins}${txt}${m.extra ? `<button class="btn" data-a="m-extra" style="width:100%;margin-top:4px">${esc(m.extra.label)}</button>` : ''}<div class="btns"><button class="btn ghost" data-a="m-no">${esc(m.cancel || 'ATRÁS')}</button><button class="btn ${m.danger ? 'red' : 'green'}" data-a="m-ok">${esc(m.ok)}</button></div></div></div>`;
   }
 
   function render() {
@@ -3003,7 +3003,8 @@ ${R('= Diferencia', 'ar-rd2', x.d2)}${R('Acumulado', 'ar-ra2', L.r2(p.c2 + x.d2)
     const f = S.fecha;
     if (!diaBloqueado(f) || !recBloq(DB.arqueo[f]) || !recBloq(DB.logisticaTxns[f])) return;
     S.modal = { title: 'Día completo guardado', ok: 'HACER RESPALDO', cancel: 'MÁS TARDE',
-      text: `Ya guardaste Cierre, Arqueo y Logística del <b>${esc(fechaLarga(f))}</b>.<br><br>¿Hacés el respaldo ahora?`, onOk: () => { hacerRespaldo(); avisoInformeMes(f); }, onNo: () => { render(); avisoInformeMes(f); } };
+      text: `Ya guardaste Cierre, Arqueo y Logística del <b>${esc(fechaLarga(f))}</b>.<br><br>¿Hacés el respaldo ahora?${''}`, onOk: () => { hacerRespaldo(); avisoInformeMes(f); }, onNo: () => { render(); avisoInformeMes(f); },
+      extra: esEmpleadoTel() ? { label: 'ENVIAR CIERRE AL TITULAR', go: () => { S.soloTexto = false; pedirMotivoYEnviar(); } } : { label: 'ENVIAR DATOS A LOS EMPLEADOS', go: () => requirePin(() => enviarSaldos()) } };
     render();
   }
   function guardarArqueo() {
@@ -3504,6 +3505,7 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
     else if (a === 'resp-ya') respaldoRapido();
     else if (a === 'limp-ir') requirePin(() => { const av = L.avisoLimpieza(DB, today()); S.tab = 'mas'; S.sub = 'archivar'; S.arcOk = false; S.corte = av.hay ? av.corte : null; render(); });
     else if (a === 'restaurar') { const f = document.getElementById('file'); if (f) { f.value = ''; f.click(); } }
+    else if (a === 'm-extra') { const m = S.modal; S.modal = null; render(); if (m && m.extra) m.extra.go(); }
     else if (a === 'm-no') { const m = S.modal; S.modal = null; if (m && m.onNo) m.onNo(); else render(); }
     else if (a === 'saldototal') {
       const t = dayTotals(), s0 = L.saldoTotal(DB, S.fecha, false), s1 = L.saldoTotal(DB, S.fecha, true);
