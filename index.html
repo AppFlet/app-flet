@@ -1660,7 +1660,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 80;
+  const VERSION = 81;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
@@ -1670,7 +1670,7 @@ html,body{overscroll-behavior-y:none}
   const blank = () => ({
     clients: [], allTxns: {}, arqueo: {}, logisticaTxns: {},
     baseSemana: { desde: '', logistica: 0, arqueo: 0, arqueo1: 0, arqueo2: 0, cerradaEl: '' },
-    notas: [], retirosArch: {}, retEstado: { A: 0, B: 0, C: 0, cierre: {}, ref: null }, estCompras: { dia: {}, mes: {}, pegado: {}, imp: {} }, comprasConf: {}, reubic: {}, envios: {}, control: { partes: [], cc: [] }, config: { pinHash: '' }
+    notas: [], goil: { cargas: [], services: [], cubiertas: [], lavados: [], patentes: [] }, retirosArch: {}, retEstado: { A: 0, B: 0, C: 0, cierre: {}, ref: null }, estCompras: { dia: {}, mes: {}, pegado: {}, imp: {} }, comprasConf: {}, reubic: {}, envios: {}, control: { partes: [], cc: [] }, config: { pinHash: '' }
   });
   function loadDB() {
     try { const r = localStorage.getItem(KEY); if (r) return Object.assign(blank(), JSON.parse(r)); } catch (e) {}
@@ -1908,7 +1908,7 @@ html,body{overscroll-behavior-y:none}
       for (const r of arr) if (r && r.id && r.data && r.fecha >= corte) await fotoPut(r);
     } catch (e) {}
   }
-  const respaldoObj = async () => Object.assign(datosCompletos(), { transf: DB.transf || {}, fotosIdx: DB.fotosIdx || {}, fotos: await fotosTodas().catch(() => []) });
+  const respaldoObj = async () => Object.assign(datosCompletos(), { goil: DB.goil || null, transf: DB.transf || {}, fotosIdx: DB.fotosIdx || {}, fotos: await fotosTodas().catch(() => []) });
   function cobrado(t) { return L.r2(t.efectivo1 + t.efectivo2 + t.mercadopago + t.transferencia); }
 
   function rowHTML(c) {
@@ -2421,6 +2421,152 @@ ${c.pct != null ? `<div class="rline"><span>Variación</span><b style="color:${c
 <div class="grid2"><label class="f">Mes<select id="cmp-a">${mopts(P.a)}</select></label><label class="f">Contra<select id="cmp-b">${mopts(P.b)}</select></label></div>
 <p style="margin:6px 0 0"><small>Solo meses cerrados. Compara las compras del cliente de un mes contra otro.</small></p></section>${res}</div>` + nav();
   }
+  // ---------- GOIL: control de flota (combustible, service, cubiertas, lavado) ----------
+  const GOIL_REF = 25; // L/100 km de referencia
+  const goilDB = () => { if (!DB.goil || !Array.isArray(DB.goil.cargas)) DB.goil = { cargas: [], services: [], cubiertas: [], lavados: [], patentes: [] }; return DB.goil; };
+  const goilE = () => S.goil || (S.goil = { tab: 'comb', unit: '', nueva: false });
+  const gNum = (s) => { const n = L.parseAR(s); return isNaN(n) ? 0 : n; };
+  const gF = (n, d) => (n == null || isNaN(n) ? '–' : Number(n).toLocaleString('es-AR', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }));
+  const gMon = (n) => (n == null || isNaN(n) ? '–' : '$ ' + L.fmtAR(n));
+  const gFe = (f) => (f ? f.slice(8, 10) + '/' + f.slice(5, 7) + '/' + f.slice(0, 4) : '–');
+  const gUid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const gNormU = (v) => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const goilUnidades = () => {
+    const g = goilDB(), todas = new Set(), baja = new Set(g.patentes.filter((p) => p.activa === false).map((p) => p.nombre));
+    [].concat(g.cargas, g.services, g.cubiertas, g.lavados).forEach((r) => r.unidad && todas.add(r.unidad));
+    g.patentes.forEach((p) => p.nombre && todas.add(p.nombre));
+    const all = Array.from(todas).sort();
+    return { all, act: all.filter((u) => !baja.has(u)) };
+  };
+  function goilConsumo(unidad) {
+    const rows = goilDB().cargas.filter((r) => r.unidad === unidad).sort((a, b) => (a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : (a.km || 0) - (b.km || 0)));
+    let prev = null, prevCons = null; const out = [];
+    rows.forEach((r) => {
+      const o = Object.assign({}, r, { dist: null, cons: null, vsRef: null, vsPrev: null });
+      if (r.km != null && !isNaN(r.km)) {
+        if (prev && r.km > prev.km) {
+          o.dist = r.km - prev.km; o.cons = r.litros / o.dist * 100; o.vsRef = (o.cons - GOIL_REF) / GOIL_REF * 100;
+          if (prevCons != null) o.vsPrev = (o.cons - prevCons) / prevCons * 100;
+          prevCons = o.cons;
+        }
+        prev = r;
+      }
+      out.push(o);
+    });
+    return out;
+  }
+  const gBadge = (v) => { if (v == null) return '–'; const c = v <= 3 ? '#1E7A46' : v <= 10 ? '#B45309' : '#B3261E'; return `<b style="color:${c}">${v > 0 ? '+' : ''}${gF(v, 1)}%</b>`; };
+  const gSi = (v) => (v === 'Si' ? '<b style="color:#1E7A46">Sí</b>' : '<span style="color:#8A9591">No</span>');
+  const gSel = (id, ops) => `<select id="${id}" style="width:100%;height:46px;border:1px solid #C9D3D0;border-radius:10px;padding:0 8px;font-size:16px;background:#fff">${ops}</select>`;
+  const gSiNo = (id, lab) => `<label class="f">${lab}${gSel(id, '<option value="No">No</option><option value="Si">Sí</option>')}</label>`;
+  const gDel = (c, id) => `<button class="chip" data-a="goil-del" data-v="${c}:${id}" aria-label="Borrar" style="flex:0 0 auto">✕</button>`;
+  const gTabla = (head, filas) => `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><tr>${head.map((h) => `<th style="text-align:left;padding:6px 5px;border-bottom:1px solid #DCE3E1;color:#55625F;white-space:nowrap">${h}</th>`).join('')}</tr>${filas.map((f) => `<tr>${f.map((c) => `<td style="padding:6px 5px;border-bottom:1px solid #EEF2F1;white-space:nowrap">${c}</td>`).join('')}</tr>`).join('')}</table></div>`;
+  function goilPicker() {
+    const E = goilE(), u = goilUnidades();
+    if (!E.nueva && (!E.unit || !u.act.includes(E.unit))) E.unit = u.act[0] || '';
+    const sel = E.nueva || !u.act.length ? '__otro' : E.unit;
+    return `<label class="f">Unidad / patente<select id="g-un" data-gunit="1" style="width:100%;height:46px;border:1px solid #C9D3D0;border-radius:10px;padding:0 8px;font-size:16px;background:#fff">${u.act.map((x) => `<option value="${esc(x)}"${x === sel ? ' selected' : ''}>${esc(x)}</option>`).join('')}<option value="__otro"${sel === '__otro' ? ' selected' : ''}>Otra patente…</option></select></label>
+<input id="g-unew" type="text" autocapitalize="characters" maxlength="12" placeholder="Nueva patente (ej: AB123CD)" style="width:100%;height:46px;border:1px solid #C9D3D0;border-radius:10px;padding:0 10px;font-size:16px;margin:4px 0;${sel === '__otro' ? '' : 'display:none'}">
+${sel !== '__otro' && E.unit ? '<button class="chip" data-a="goil-baja" style="margin:2px 0 6px">Dar de baja esta patente</button>' : ''}`;
+  }
+  function goilUnidad() {
+    const sel = document.getElementById('g-un'); if (!sel) return '';
+    const u = sel.value === '__otro' ? gNormU((document.getElementById('g-unew') || {}).value) : sel.value;
+    if (!u) { toast('Elegí o escribí una patente.', 3000); return ''; }
+    const g = goilDB(); if (!goilUnidades().act.includes(u)) { g.patentes = g.patentes.filter((p) => p.nombre !== u); g.patentes.push({ id: gUid(), nombre: u, activa: true }); }
+    const E = goilE(); E.unit = u; E.nueva = false; return u;
+  }
+  function viewGoil() {
+    const E = goilE(), g = goilDB(), tab = E.tab, hoy = today();
+    const tabs = [['comb', 'Combustible'], ['serv', 'Service'], ['cub', 'Cubiertas'], ['lav', 'Lavado'], ['stat', 'Estadísticas']];
+    const bar = `<div style="display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px">${tabs.map(([k, n]) => `<button class="btn ${tab === k ? 'on' : 'ghost'} sm" data-a="goil-tab" data-v="${k}" style="flex:0 0 auto">${n}</button>`).join('')}</div>`;
+    const inp = (id, lab, ph, im) => `<label class="f">${lab}<input id="${id}" type="text" inputmode="${im || 'decimal'}" autocomplete="off" placeholder="${ph || ''}"></label>`;
+    const fecha = (id) => `<label class="f">Fecha<input id="${id}" type="date" value="${hoy}"></label>`;
+    let h = '';
+    const por = (arr) => arr.filter((r) => r.unidad === E.unit).slice().sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0));
+    if (tab === 'comb') {
+      const todas = g.cargas.slice().sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0)), cons = {};
+      goilUnidades().all.forEach((u) => goilConsumo(u).forEach((r) => { cons[r.id] = r; }));
+      h = `<section class="card sec"><h2>Nueva carga</h2>${goilPicker()}${fecha('g-fe')}${inp('g-km', 'Kilómetros (odómetro)', 'Ej: 245300', 'numeric')}${inp('g-li', 'Litros', 'Ej: 100,8')}${inp('g-im', 'Importe total ($)', 'Ej: 266.014,10')}
+<div class="btns" style="margin-top:8px"><button class="btn green" data-a="goil-carga">GUARDAR CARGA</button></div></section>
+<section class="card sec"><h2>Historial de cargas</h2>${todas.length ? gTabla(['Fecha', 'Unidad', 'Litros', 'Importe', 'Km', 'L/100', ''], todas.map((r) => [gFe(r.fecha), esc(r.unidad), gF(r.litros, 2), gMon(r.importe), `<input data-gkm="${r.id}" type="text" inputmode="numeric" value="${r.km == null ? '' : r.km}" placeholder="km" style="width:84px;height:34px;border:1px solid #C9D3D0;border-radius:8px;padding:0 6px;font-size:13px">`, cons[r.id] && cons[r.id].cons != null ? gF(cons[r.id].cons, 1) : '–', gDel('cargas', r.id)])) + '<p><small>El kilometraje se puede corregir directamente en la tabla.</small></p>' : '<p>Todavía no hay cargas.</p>'}</section>`;
+    } else if (tab === 'serv') {
+      const a = g.services.slice().sort((x, y) => (x.fecha < y.fecha ? 1 : -1));
+      h = `<section class="card sec"><h2>Service: aceite y filtros</h2>${goilPicker()}${inp('g-s-km', 'Kilometraje', '', 'numeric')}${fecha('g-s-fe')}${gSiNo('g-s-aceite', 'Filtro de aceite')}${gSiNo('g-s-aire', 'Filtro de aire')}${gSiNo('g-s-gasoil', 'Filtro de gasoil')}${gSiNo('g-s-trampa', 'Filtro trampa')}${gSiNo('g-s-compresor', 'Filtro compresor')}${gSiNo('g-s-urea', 'Filtro urea')}
+<div class="btns" style="margin-top:8px"><button class="btn green" data-a="goil-serv">GUARDAR SERVICE</button></div></section>
+<section class="card sec"><h2>Historial de service</h2>${a.length ? gTabla(['Fecha', 'Unidad', 'Km', 'Aceite', 'Aire', 'Gasoil', 'Trampa', 'Compr.', 'Urea', ''], a.map((r) => [gFe(r.fecha), esc(r.unidad), gF(r.km), gSi(r.aceite), gSi(r.aire), gSi(r.gasoil), gSi(r.trampa), gSi(r.compresor), gSi(r.urea), gDel('services', r.id)])) : '<p>Sin services cargados.</p>'}</section>`;
+    } else if (tab === 'cub') {
+      const a = g.cubiertas.slice().sort((x, y) => (x.fecha < y.fecha ? 1 : -1));
+      h = `<section class="card sec"><h2>Rotación de cubiertas</h2>${goilPicker()}${fecha('g-r-fe')}${gSiNo('g-r-ab', 'Alineación y balanceo')}
+<div class="btns" style="margin-top:8px"><button class="btn green" data-a="goil-cub">GUARDAR ROTACIÓN</button></div></section>
+<section class="card sec"><h2>Historial de rotaciones</h2>${a.length ? gTabla(['Fecha', 'Unidad', 'Alin. y balanceo', ''], a.map((r) => [gFe(r.fecha), esc(r.unidad), gSi(r.alineacion), gDel('cubiertas', r.id)])) : '<p>Sin rotaciones cargadas.</p>'}</section>`;
+    } else if (tab === 'lav') {
+      const a = g.lavados.slice().sort((x, y) => (x.fecha < y.fecha ? 1 : -1));
+      h = `<section class="card sec"><h2>Lavado</h2>${goilPicker()}${fecha('g-w-fe')}${gSiNo('g-w-en', 'Engrase')}
+<div class="btns" style="margin-top:8px"><button class="btn green" data-a="goil-lav">GUARDAR LAVADO</button></div></section>
+<section class="card sec"><h2>Historial de lavados</h2>${a.length ? gTabla(['Fecha', 'Unidad', 'Engrase', ''], a.map((r) => [gFe(r.fecha), esc(r.unidad), gSi(r.engrase), gDel('lavados', r.id)])) : '<p>Sin lavados cargados.</p>'}</section>`;
+    } else {
+      const u = goilUnidades(), un = E.statU && u.all.includes(E.statU) ? E.statU : (u.act[0] || u.all[0] || '');
+      const sel = `<section class="card sec"><label class="f">Unidad<select data-gstat="1" style="width:100%;height:46px;border:1px solid #C9D3D0;border-radius:10px;padding:0 8px;font-size:16px;background:#fff">${u.all.map((x) => `<option value="${esc(x)}"${x === un ? ' selected' : ''}>${esc(x)}${u.act.includes(x) ? '' : ' (baja)'}</option>`).join('')}</select></label></section>`;
+      if (!un) h = sel + '<section class="card sec"><p>Cargá combustible para ver estadísticas.</p></section>';
+      else {
+        const rows = goilConsumo(un), wc = rows.filter((r) => r.cons != null);
+        const lit = rows.reduce((a, r) => a + r.litros, 0), imp = rows.reduce((a, r) => a + r.importe, 0);
+        const dist = wc.reduce((a, r) => a + r.dist, 0), litC = wc.reduce((a, r) => a + r.litros, 0), impC = wc.reduce((a, r) => a + r.importe, 0);
+        const avg = dist ? litC / dist * 100 : null, last = wc[wc.length - 1], vsRef = avg != null ? (avg - GOIL_REF) / GOIL_REF * 100 : null;
+        const rl = (t, v) => `<div class="rline"><span>${t}</span><b>${v}</b></div>`;
+        h = sel + `<section class="card res">${rl('Consumo promedio', avg != null ? gF(avg, 1) + ' L/100' : '–')}${rl('Vs. referencia (' + GOIL_REF + ')', gBadge(vsRef))}${rl('Última carga', last ? gF(last.cons, 1) + ' L/100' : '–')}${rl('Variación vs. anterior', last ? gBadge(last.vsPrev) : '–')}${rl('Litros totales', gF(lit, 1) + ' L')}${rl('Gasto total', gMon(imp))}${rl('Precio medio por litro', lit ? gMon(imp / lit) : '–')}${rl('Km recorridos', dist ? gF(dist) + ' km' : '–')}${rl('Costo por km', dist ? gMon(impC / dist) : '–')}</section>`;
+        if (rows.length && !wc.length) h += '<section class="card sec"><p>Se necesitan al menos 2 cargas con kilómetros para calcular el consumo (de tanque lleno a tanque lleno).</p></section>';
+        if (wc.length) h += `<section class="card sec"><h2>Consumo por carga (L/100 km)</h2>${goilChart(wc.map((r) => ({ v: r.cons, l: gFe(r.fecha).slice(0, 5) })))}<p><small>Línea punteada: referencia de ${GOIL_REF} L/100 km. Verde hasta 3% sobre la referencia, amarillo hasta 10%, rojo más.</small></p></section>`;
+        if (rows.length) {
+          h += `<section class="card sec"><h2>Detalle por carga</h2>${gTabla(['Fecha', 'Litros', 'Importe', 'Km', 'Dist.', 'L/100', 'vs ref', 'vs ant.'], rows.slice().reverse().map((r) => [gFe(r.fecha), gF(r.litros, 2), gMon(r.importe), r.km != null ? gF(r.km) : '–', r.dist ? gF(r.dist) : '–', r.cons != null ? gF(r.cons, 1) : '–', gBadge(r.vsRef), gBadge(r.vsPrev)]))}</section>`;
+          const mo = {}; rows.forEach((r) => { const m = r.fecha.slice(0, 7); const o = mo[m] || (mo[m] = { l: 0, i: 0, d: 0, lc: 0 }); o.l += r.litros; o.i += r.importe; if (r.dist) { o.d += r.dist; o.lc += r.litros; } });
+          h += `<section class="card sec"><h2>Resumen mensual</h2>${gTabla(['Mes', 'Litros', 'Gasto', 'Km', 'L/100'], Object.keys(mo).sort().reverse().map((m) => { const o = mo[m]; return [m.slice(5) + '/' + m.slice(0, 4), gF(o.l, 1), gMon(o.i), o.d ? gF(o.d) : '–', o.d ? gF(o.lc / o.d * 100, 1) : '–']; }))}</section>`;
+        }
+        const kmNow = Math.max(0, ...rows.map((r) => r.km || 0)), ult = (arr) => arr.filter((r) => r.unidad === un).sort((a, b) => (a.fecha < b.fecha ? 1 : -1))[0];
+        const sv = ult(g.services), cb = ult(g.cubiertas), lv = ult(g.lavados), dias = (d) => Math.floor((dateObj(hoy) - dateObj(d)) / 864e5);
+        h += `<section class="card res"><h2 style="margin:0 0 6px;font-size:15px">Mantenimiento</h2>${rl('Último service', sv ? gFe(sv.fecha) + ' · ' + gF(sv.km) + ' km' + (kmNow > sv.km ? ' · hace ' + gF(kmNow - sv.km) + ' km' : '') : '–')}${rl('Última rotación de cubiertas', cb ? gFe(cb.fecha) + ' · hace ' + dias(cb.fecha) + ' días' : '–')}${rl('Último lavado', lv ? gFe(lv.fecha) + ' · hace ' + dias(lv.fecha) + ' días' + (lv.engrase === 'Si' ? ' · con engrase' : '') : '–')}</section>`;
+      }
+    }
+    return subHeader('⛽ GOIL · Flota') + `<div class="body">${bar}${h}<p style="text-align:center"><small>Los datos de flota se guardan en este celular y van en el respaldo.</small></p></div>` + nav();
+  }
+  function goilChart(pts) {
+    const W = 640, H = 200, pl = 36, pr = 10, pt = 12, pb = 26, vals = pts.map((p) => p.v).concat([GOIL_REF]);
+    let mn = Math.min.apply(null, vals), mx = Math.max.apply(null, vals); const pad = (mx - mn || 5) * 0.15; mn = Math.max(0, mn - pad); mx += pad;
+    const x = (i) => pl + (pts.length === 1 ? (W - pl - pr) / 2 : i * (W - pl - pr) / (pts.length - 1)), y = (v) => pt + (mx - v) / (mx - mn) * (H - pt - pb);
+    let g = ''; for (let i = 0; i <= 4; i++) { const v = mn + (mx - mn) * i / 4; g += `<line x1="${pl}" x2="${W - pr}" y1="${y(v)}" y2="${y(v)}" stroke="#DCE3E1"/><text x="${pl - 4}" y="${y(v) + 3}" text-anchor="end" font-size="10" fill="#55625F">${gF(v, 0)}</text>`; }
+    const line = pts.map((p, i) => (i ? 'L' : 'M') + x(i) + ' ' + y(p.v)).join(' '), step = Math.ceil(pts.length / 6);
+    const dots = pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.v)}" r="3.5" fill="#0F4C4F"/>`).join('');
+    const lab = pts.map((p, i) => (i % step === 0 ? `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" font-size="10" fill="#55625F">${p.l}</text>` : '')).join('');
+    return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Consumo por carga">${g}<line x1="${pl}" x2="${W - pr}" y1="${y(GOIL_REF)}" y2="${y(GOIL_REF)}" stroke="#7C3AED" stroke-dasharray="5 4" stroke-width="1.5"/><text x="${W - pr}" y="${y(GOIL_REF) - 4}" text-anchor="end" font-size="10" fill="#7C3AED">ref ${GOIL_REF}</text><path d="${line}" fill="none" stroke="#0F4C4F" stroke-width="2"/>${dots}${lab}</svg>`;
+  }
+  const goilVal = (id) => { const e = document.getElementById(id); return e ? e.value : ''; };
+  function goilAccion(a, v) {
+    const g = goilDB(), E = goilE(), ok = (msg) => { if (persist()) { toast(msg, 2500); render(); } };
+    if (a === 'goil-tab') { E.tab = v; render(); }
+    else if (a === 'goil-carga') {
+      const un = goilUnidad(); if (!un) return;
+      const li = gNum(goilVal('g-li')), im = gNum(goilVal('g-im')), fe = goilVal('g-fe'), kms = goilVal('g-km').trim();
+      if (!fe || !(li > 0) || !(im > 0)) return toast('Completá fecha, litros e importe.', 3000);
+      g.cargas.push({ id: gUid(), unidad: un, fecha: fe, litros: li, importe: im, km: kms === '' ? null : Math.round(gNum(kms)) }); ok('Carga guardada');
+    }
+    else if (a === 'goil-serv') {
+      const un = goilUnidad(); if (!un) return; const fe = goilVal('g-s-fe'), km = Math.round(gNum(goilVal('g-s-km')));
+      if (!fe || !(km > 0)) return toast('Completá kilometraje y fecha.', 3000);
+      const q = (k) => goilVal('g-s-' + k) || 'No';
+      g.services.push({ id: gUid(), unidad: un, fecha: fe, km, aceite: q('aceite'), aire: q('aire'), gasoil: q('gasoil'), trampa: q('trampa'), compresor: q('compresor'), urea: q('urea') }); ok('Service guardado');
+    }
+    else if (a === 'goil-cub') { const un = goilUnidad(); if (!un) return; if (!goilVal('g-r-fe')) return toast('Falta la fecha.', 3000); g.cubiertas.push({ id: gUid(), unidad: un, fecha: goilVal('g-r-fe'), alineacion: goilVal('g-r-ab') || 'No' }); ok('Rotación guardada'); }
+    else if (a === 'goil-lav') { const un = goilUnidad(); if (!un) return; if (!goilVal('g-w-fe')) return toast('Falta la fecha.', 3000); g.lavados.push({ id: gUid(), unidad: un, fecha: goilVal('g-w-fe'), engrase: goilVal('g-w-en') || 'No' }); ok('Lavado guardado'); }
+    else if (a === 'goil-del') {
+      const [c, id] = v.split(':'); if (!g[c]) return;
+      S.modal = { title: '¿Borrar este registro?', ok: 'BORRAR', danger: true, text: 'Se borra de este celular. Si lo necesitás, restauralo desde un respaldo.', onOk: () => { g[c] = g[c].filter((r) => r.id !== id); ok('Borrado'); } }; render();
+    }
+    else if (a === 'goil-baja') {
+      const u = E.unit; if (!u) return;
+      S.modal = { title: '¿Dar de baja ' + u + '?', ok: 'DAR DE BAJA', danger: true, text: 'Deja de aparecer para cargar. Su historial se conserva en Estadísticas.', onOk: () => { g.patentes = g.patentes.filter((p) => p.nombre !== u); g.patentes.push({ id: gUid(), nombre: u, activa: false }); E.unit = ''; ok('Patente dada de baja'); } }; render();
+    }
+  }
   function viewMasRouter() {
     switch (S.sub) {
       case 'historial': return viewHistorial();
@@ -2431,6 +2577,7 @@ ${c.pct != null ? `<div class="rline"><span>Variación</span><b style="color:${c
       case 'ranking': return viewRanking();
       case 'tokens': return viewTokens();
       case 'control': return viewControl();
+      case 'goil': return viewGoil();
       case 'reubicar': return viewReubicar();
       case 'informe': return viewInforme();
       case 'lector': return viewLector();
@@ -2460,6 +2607,7 @@ ${window.Licencia && window.Licencia.requerida ? row('licencia', 'Licencia', esc
 ${row('notas', 'Bitácora', 'Notas del día', false)}
 ${row('pasar', 'Pasar datos entre celulares', 'Enviar cierre, sumar cierre y saldos', false)}
 ${row('control', 'Control de partes dev. y C.c.', 'Remitos y facturas afectados por LLSSA', false)}
+${row('goil', 'GOIL · Control de flota', 'Combustible, service, cubiertas y lavado', false)}
 ${row('tokens', 'Tokens y control', 'Autorizaciones del titular', false)}
 ${DB.config.lector ? row('lector', 'Lector de fotos', 'Configurado ✓', false) : ''}
 <div class="empty" style="padding:14px 6px 4px;font-size:14px;font-weight:700;color:#7A3E00;text-align:left">🔒 Con PIN del titular</div>
@@ -2921,7 +3069,7 @@ ${nuevo ? '' : `<button class="btn ${c.active === false ? 'ghost' : 'red'}" data
         title: '¿Restaurar este respaldo?', ok: 'RESTAURAR', danger: true,
         text: `Trae <b>${o.clients.length} clientes</b> y <b>${dias} días</b>${o.exportedAt ? ' (hecho el ' + esc(o.exportedAt.slice(0, 10)) + ')' : ''}.<br><br><b>Reemplaza todo lo que hay ahora en este celular.</b>${aviso}`,
         onOk: () => {
-          DB = Object.assign(blank(), { clients: o.clients, allTxns: o.allTxns, arqueo: o.arqueo || {}, logisticaTxns: o.logisticaTxns || {}, baseSemana: o.baseSemana || blank().baseSemana, notas: o.notas || [], retirosArch: o.retirosArch || {}, retEstado: o.retEstado || blank().retEstado, estCompras: o.estCompras || blank().estCompras, comprasConf: o.comprasConf || {}, reubic: o.reubic || {}, envios: o.envios || {}, facturas: o.facturas || {}, transf: o.transf || {}, fotosIdx: o.fotosIdx || {}, control: o.control && o.control.partes ? o.control : { partes: [], cc: [] }, config: DB.config });
+          DB = Object.assign(blank(), { clients: o.clients, allTxns: o.allTxns, arqueo: o.arqueo || {}, logisticaTxns: o.logisticaTxns || {}, baseSemana: o.baseSemana || blank().baseSemana, notas: o.notas || [], retirosArch: o.retirosArch || {}, retEstado: o.retEstado || blank().retEstado, estCompras: o.estCompras || blank().estCompras, comprasConf: o.comprasConf || {}, reubic: o.reubic || {}, envios: o.envios || {}, facturas: o.facturas || {}, transf: o.transf || {}, goil: o.goil && Array.isArray(o.goil.cargas) ? o.goil : DB.goil, fotosIdx: o.fotosIdx || {}, control: o.control && o.control.partes ? o.control : { partes: [], cc: [] }, config: DB.config });
           if (Array.isArray(o.fotos)) restaurarFotos(o.fotos);
           if (persist()) toast('Respaldo efectuado', 3000);
         }
@@ -3330,6 +3478,7 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
     if (a === 'key') { if (S.buf.length < 4) { S.buf += v; S.msg = ''; render(); if (S.buf.length === 4) pinDone(); } }
     else if (a === 'back') { S.buf = S.buf.slice(0, -1); render(); }
     else if (a === 'lock') { S.logged = false; S.titularUntil = 0; S.buf = ''; S.stage = 'entrar'; S.msg = ''; render(); }
+    else if (a.startsWith('goil-')) goilAccion(a, v);
     else if (a === 'tab') { S.tab = v; S.sub = null; S.pegar = null; S.selCli = null; render(); }
     else if (a === 'cal-abrir') { S.cal = { ym: S.fecha.slice(0, 7) }; render(); }
     else if (a === 'cal-cerrar') { S.cal = null; render(); }
@@ -3597,6 +3746,7 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
       else if (v === 'licencia') window.Licencia.abrir();
       else if (v === 'informe') requirePin(() => { S.inf = null; S.sub = 'informe'; render(); });
       else if (v === 'control') { S.sub = 'control'; render(); }
+      else if (v === 'goil') { S.sub = 'goil'; render(); }
       else if (v === 'mail') requirePin(() => { S.sub = 'mail'; render(); });
       else if (v === 'reubicar') autorizar(() => { S.reuAut = true; S.reu = null; S.sub = 'reubicar'; render(); }, 'Re-ubicar un cobro');
       else if (v === 'tokens') { if (esEmpleadoTel()) { S.sub = 'tokens'; render(); } else requirePin(() => { asegurarClave(); S.tokUlt = null; S.sub = 'tokens'; render(); }); }
@@ -3711,6 +3861,9 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
 
   app.addEventListener('change', (e) => {
     const t = e.target;
+    if (t.dataset && t.dataset.gunit) { const E = goilE(); const n = document.getElementById('g-unew'); if (t.value === '__otro') { E.nueva = true; if (n) { n.style.display = ''; n.focus(); } } else { E.nueva = false; E.unit = t.value; render(); } return; }
+    if (t.dataset && t.dataset.gstat) { goilE().statU = t.value; render(); return; }
+    if (t.dataset && t.dataset.gkm) { const r = goilDB().cargas.find((x) => x.id === t.dataset.gkm); if (r) { r.km = t.value.trim() === '' ? null : Math.round(gNum(t.value)); if (persist()) render(); } return; }
     if (t.dataset && t.dataset.foto) {
       const fs = t.files; if (!fs || !fs.length) return;
       const ff = t.dataset.ff || S.fecha;
