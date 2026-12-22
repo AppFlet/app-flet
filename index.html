@@ -1660,7 +1660,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 81;
+  const VERSION = 83;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
@@ -2479,7 +2479,7 @@ ${sel !== '__otro' && E.unit ? '<button class="chip" data-a="goil-baja" style="m
   function viewGoil() {
     const E = goilE(), g = goilDB(), tab = E.tab, hoy = today();
     const tabs = [['comb', 'Combustible'], ['serv', 'Service'], ['cub', 'Cubiertas'], ['lav', 'Lavado'], ['stat', 'Estadísticas']];
-    const bar = `<div style="display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px">${tabs.map(([k, n]) => `<button class="btn ${tab === k ? 'on' : 'ghost'} sm" data-a="goil-tab" data-v="${k}" style="flex:0 0 auto">${n}</button>`).join('')}</div>`;
+    const bar = `<div style="display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;flex:0 0 auto;min-height:58px;scrollbar-width:none">${tabs.map(([k, n]) => `<button class="btn ${tab === k ? 'on' : 'ghost'} sm" data-a="goil-tab" data-v="${k}" style="flex:0 0 auto;height:46px;min-height:46px;white-space:nowrap">${n}</button>`).join('')}</div>`;
     const inp = (id, lab, ph, im) => `<label class="f">${lab}<input id="${id}" type="text" inputmode="${im || 'decimal'}" autocomplete="off" placeholder="${ph || ''}"></label>`;
     const fecha = (id) => `<label class="f">Fecha<input id="${id}" type="date" value="${hoy}"></label>`;
     let h = '';
@@ -2607,11 +2607,11 @@ ${window.Licencia && window.Licencia.requerida ? row('licencia', 'Licencia', esc
 ${row('notas', 'Bitácora', 'Notas del día', false)}
 ${row('pasar', 'Pasar datos entre celulares', 'Enviar cierre, sumar cierre y saldos', false)}
 ${row('control', 'Control de partes dev. y C.c.', 'Remitos y facturas afectados por LLSSA', false)}
-${row('goil', 'GOIL · Control de flota', 'Combustible, service, cubiertas y lavado', false)}
 ${row('tokens', 'Tokens y control', 'Autorizaciones del titular', false)}
 ${DB.config.lector ? row('lector', 'Lector de fotos', 'Configurado ✓', false) : ''}
 <div class="empty" style="padding:14px 6px 4px;font-size:14px;font-weight:700;color:#7A3E00;text-align:left">🔒 Con PIN del titular</div>
 ${DB.undo ? `<button class="mrow" data-a="menu" data-v="undo" style="border-color:#E8B65A;background:#FFF8E8"><span><b>Deshacer la última limpieza</b><small>Día ${esc(fechaLarga(DB.undo.fecha))}</small></span><span aria-hidden="true">↶</span></button>` : ''}
+${row('goil', 'GOIL · Control de flota', 'Combustible, service, cubiertas y lavado', true)}
 ${row('limpiar', 'Limpiar (Cierre diario)', 'Borra compras y pagos de ' + esc(fechaLarga(S.fecha)), true)}
 ${row('resumen', 'Resumen del día', 'Cierre, arqueo y logística en un texto para compartir', true)}
 ${row('retiros', 'Retiros', 'A la fecha, estado, cierre mes e historial por mes', true)}
@@ -3746,7 +3746,7 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
       else if (v === 'licencia') window.Licencia.abrir();
       else if (v === 'informe') requirePin(() => { S.inf = null; S.sub = 'informe'; render(); });
       else if (v === 'control') { S.sub = 'control'; render(); }
-      else if (v === 'goil') { S.sub = 'goil'; render(); }
+      else if (v === 'goil') requirePin(() => { S.sub = 'goil'; render(); });
       else if (v === 'mail') requirePin(() => { S.sub = 'mail'; render(); });
       else if (v === 'reubicar') autorizar(() => { S.reuAut = true; S.reu = null; S.sub = 'reubicar'; render(); }, 'Re-ubicar un cobro');
       else if (v === 'tokens') { if (esEmpleadoTel()) { S.sub = 'tokens'; render(); } else requirePin(() => { asegurarClave(); S.tokUlt = null; S.sub = 'tokens'; render(); }); }
