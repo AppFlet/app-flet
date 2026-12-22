@@ -957,6 +957,7 @@ html,body{overscroll-behavior-y:none}
   const hbDigitos = (w) => /^[\d.,]+$/.test(w) && /\d/.test(w);
   const hbNumWord = (w) => hbDigitos(w) || w in HB_UNI || ['mil', 'millon', 'millones', 'y', 'con', 'pesos', 'peso', 'coma', 'centavos'].includes(w);
   function hbDig(w) {
+    if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(w)) return Number(w.replace(/,/g, '')); // "300,000" (el reconocedor de voz a veces pone la coma como separador de miles)
     if (w.includes(',')) return Number(w.replace(/\./g, '').replace(',', '.'));
     if (/^\d{1,3}(\.\d{3})+$/.test(w)) return Number(w.replace(/\./g, ''));
     return Number(w);
@@ -964,15 +965,15 @@ html,body{overscroll-behavior-y:none}
   function hablaNumero(txt) {
     const w = hbSin(txt).replace(/\$/g, ' ').split(/\s+/).filter(Boolean);
     if (!w.length || !w.every(hbNumWord)) return null;
-    let total = 0, cur = 0, dec = null, alguno = false;
+    let total = 0, cur = 0, dec = null, alguno = false, prevDig = false;
     for (let i = 0; i < w.length; i++) {
-      const t = w[i];
+      const t = w[i], antDig = prevDig; prevDig = hbDigitos(t) && dec === null;
       if (t === 'pesos' || t === 'peso' || t === 'y') continue;
       if (t === 'con' || t === 'coma') { dec = ''; continue; }
       if (t === 'centavos') continue;
       if (dec !== null) { const v = hbDigitos(t) ? hbDig(t) : HB_UNI[t]; if (v === undefined || isNaN(v)) return null; dec = v; continue; }
       alguno = true;
-      if (hbDigitos(t)) { const v = hbDig(t); if (isNaN(v)) return null; cur += v; }
+      if (hbDigitos(t)) { const v = hbDig(t); if (isNaN(v)) return null; if (antDig && /^\d{3}$/.test(t) && cur > 0 && cur < 1000) cur = cur * 1000 + v; else cur += v; }
       else if (t === 'mil') { total += (cur || 1) * 1000; cur = 0; }
       else if (t === 'millon' || t === 'millones') { total += (cur || 1) * 1000000; cur = 0; }
       else cur += HB_UNI[t];
@@ -1660,7 +1661,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 83;
+  const VERSION = 84;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
