@@ -1661,7 +1661,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 84;
+  const VERSION = 85;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
@@ -1931,11 +1931,12 @@ html,body{overscroll-behavior-y:none}
     return `<div class="card"><button class="crow" data-a="open" data-v="${c.id}"><span><span class="n">${esc(c.name)}</span><span class="s">${esc(sub)}</span></span><span class="sal ${cls(nuevo)}">${L.fmtAR(nuevo)}</span></button></div>`;
   }
 
+  const clientesOrd = () => DB.clients.slice().sort((a, b) => String(a.name).localeCompare(String(b.name), 'es', { sensitivity: 'base', numeric: true }));
   function listHTML() {
     if (!DB.clients.length) return '<div class="empty">Todavía no hay clientes.<br>Andá a <b>Más</b> y tocá <b>Restaurar</b> para cargar tu respaldo.</div>';
     const q = norm(S.q.trim());
     const f = S.fecha;
-    const rows = DB.clients.filter((c) => c.active !== false).filter((c) => {
+    const rows = clientesOrd().filter((c) => c.active !== false).filter((c) => {
       if (q && !norm(c.name).includes(q)) return false;
       if (S.open === c.id) return true;
       if (S.solo) return Math.abs(L.saldoHasta(DB, c.id, f, true)) >= 0.005 || !!getT(f, c.id);
@@ -2643,7 +2644,7 @@ ${row('archivar', 'Limpiar historial viejo', 'Si la app se pone lenta: borra dí
   }
   function histListHTML() {
     const q = norm(S.hq.trim());
-    const rows = DB.clients.filter((c) => !q || norm(c.name).includes(q)).map((c) => {
+    const rows = clientesOrd().filter((c) => !q || norm(c.name).includes(q)).map((c) => {
       const sa = L.saldoHasta(DB, c.id, '9999-12-31', true);
       return `<div class="card" style="display:flex;align-items:center;gap:4px;padding-right:4px"><button class="crow" data-a="hsel" data-v="${c.id}" style="flex:1"><span class="n">${esc(c.name)}${c.active === false ? ' <small>(inactivo)</small>' : ''}</span><span class="sal ${cls(sa)}">${L.fmtAR(sa)}</span></button><button class="chip" data-a="hist-pdf-lista" data-v="${c.id}" aria-label="Descargar PDF de ${esc(c.name)}" style="flex:0 0 auto;font-size:20px;background:#E6EEEC">⬇</button></div>`;
     });
@@ -2856,7 +2857,7 @@ function salida(o) { return ContentService.createTextOutput(JSON.stringify(o)).s
   // ---- Clientes ----
   function cliListHTML() {
     const q = norm(S.hq.trim());
-    const rows = DB.clients.filter((c) => (S.verInact || c.active !== false) && (!q || norm(c.name).includes(q))).map((c) => {
+    const rows = clientesOrd().filter((c) => (S.verInact || c.active !== false) && (!q || norm(c.name).includes(q))).map((c) => {
       const sub = [c.email, c.telefono].filter(Boolean).join(' · ') || 'Sin mail ni teléfono';
       return `<div class="card" ${c.active === false ? 'style="opacity:.65"' : ''}><button class="crow" data-a="cedit" data-v="${c.id}"><span><span class="n">${esc(c.name)}${c.active === false ? ' (inactivo)' : ''}</span><span class="s">${esc(sub)}</span></span><span class="sal zero">Saldo inicial<br>${L.fmtAR(c.saldoInicial)}</span></button></div>`;
     });
