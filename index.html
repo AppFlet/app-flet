@@ -1760,7 +1760,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 88;
+  const VERSION = 89;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
@@ -2238,15 +2238,15 @@ ${micOk() ? `<button class="btn ${E.mic ? 'danger' : 'green'}" data-a="ct-mic" s
 <p style="margin:0 0 8px"><small>Tildá ✔ cuando el documento volvió a cómputos. Lo que no tildás se mantiene hasta que lo tildes y toques CONFIRMADO.</small></p>
 ${hoyNuevos.length ? hoyNuevos.map((x) => fila(x, tilde(x) + (x.fecha < hoy ? `<span class="bdg warn">${Math.max(1, Math.round((dateObj(hoy) - dateObj(x.fecha)) / 86400000))} d</span>` : '') + `<button class="chip" data-a="ct-del" data-v="${x.id}" aria-label="Quitar" style="flex:0 0 auto">✕</button>`)).join('') : '<p>No hay documentos cargados.</p>'}
 ${hoyNuevos.length ? `<button class="btn green" data-a="ct-confirmado" style="width:100%;margin-top:10px">CONFIRMADO${hoyNuevos.filter((x) => x.compu).length ? ' (' + hoyNuevos.filter((x) => x.compu).length + ')' : ''}</button>` : ''}</section>
-${`<section class="card sec"><h2>Clientes de partes y C.c. (${ctl.destinos.length})</h2>
+${`<section class="card sec"><details class="fx"${ctl.destinos.length ? '' : ' open'}><summary>Clientes de partes y C.c. (${ctl.destinos.length})</summary>
 ${ctl.destinos.length ? '' : '<div class="banner">Cargá acá los clientes a los que les hacés partes. Se hace una sola vez.</div>'}
 ${ctl.destinos.map((d, i) => `<div class="rline"><span><b>${esc(d.nombre)}</b> · ${esc(d.cod)}<br><small>${esc(d.grupo || '')}</small></span><button class="chip" data-a="ct-dquitar" data-v="${i}" aria-label="Quitar" style="flex:0 0 auto">✕</button></div>`).join('')}
 <div style="border-top:1px solid #E3E9E7;margin-top:10px;padding-top:10px"><label class="f">Grupo (ej. MILLAN)<input id="cd-gru" type="text" autocomplete="off"></label><label class="f">Nombre (ej. Central)<input id="cd-nom" type="text" autocomplete="off"></label><label class="f">Código completo<input id="cd-cod" type="text" inputmode="numeric" autocomplete="off"></label>
-<button class="btn green" data-a="ct-dagregar" style="width:100%;margin-top:8px">AGREGAR CLIENTE</button></div></section>
-`}<section class="card sec"><h2>Historial de afectados (${afect.length})</h2>
+<button class="btn green" data-a="ct-dagregar" style="width:100%;margin-top:8px">AGREGAR CLIENTE</button></div></details></section>
+`}<section class="card sec"><details class="fx"><summary>Historial de afectados (${afect.length})</summary>
 ${afect.length ? afect.slice(0, 40).map((x) => fila(x)).join('') + (afect.length > 40 ? '<p><small>Se muestran los 40 más recientes.</small></p>' : '') : '<p>Todavía no hay afectados.</p>'}
-<p style="margin:10px 0 6px"><small>Se limpian solos los de más de 90 días. Los pendientes no se borran. Para ver lo borrado, rescatalo de un respaldo viejo.</small></p>
-<label class="btn ghost" style="display:flex;align-items:center;justify-content:center;width:100%">📂 RESCATAR DE RESPALDOS<input id="ct-file" type="file" multiple hidden></label></section></div>` + nav();
+<p style="margin:10px 0 6px"><small>Se limpian solos los de más de 90 días. Para ver lo borrado, rescatalo de un respaldo viejo.</small></p>
+<label class="btn ghost" style="display:flex;align-items:center;justify-content:center;width:100%">📂 RESCATAR DE RESPALDOS<input id="ct-file" type="file" multiple hidden></label></details></section></div>` + nav();
   }
   function ctlAgregarLista(items, tipo) {
     const ctl = ctlDB(); let n = 0; const dup = [];
