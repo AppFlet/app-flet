@@ -575,6 +575,14 @@ html,body{overscroll-behavior-y:none}
     String(txt || '').split(/\r?\n/).forEach((ln) => {
       const raw = ln.trim(); if (!raw) return;
       const t = raw.split(/[\s,;\t]+/).filter(Boolean);
+      const di = t.findIndex((x, i) => i > 0 && /^[A-Za-z]{2,6}-\d[\w-]{4,}$/.test(x));
+      if (di > 0) { // renglón de planilla: SUCURSAL [código] DOCUMENTO [importe]
+        const izq = t.slice(0, di), cod = izq.find((x) => /^\d{3,}$/.test(x)), nom = izq.filter((x) => !/^\d+$/.test(x)).join(' ');
+        let b = cod ? ctlDestinoBuscar(destinos, cod) : { ok: false };
+        if (!b.ok && nom) b = ctlDestinoBuscar(destinos, nom);
+        out.push({ raw, clave: t[di], cod: b.ok ? b.dest.cod : '', dest: b.ok ? b.dest.nombre : (nom || cod || ''), sinCliente: !b.ok, error: b.ok ? '' : (b.error || 'cliente no reconocido') });
+        return;
+      }
       if (t.length >= 2 && /\d/.test(t[t.length - 1]) && t[t.length - 1].length >= 2) {
         const b = ctlDestinoBuscar(destinos, t.slice(0, -1).join(' '));
         out.push({ raw, clave: t[t.length - 1], cod: b.ok ? b.dest.cod : '', dest: b.ok ? b.dest.nombre : t.slice(0, -1).join(' '), sinCliente: !b.ok, error: b.ok ? '' : b.error });
@@ -1153,9 +1161,13 @@ html,body{overscroll-behavior-y:none}
   // Arma la pantalla de revisión: cada fila con su cliente (o sin identificar).
   function armarLista(db, texto, campo, fecha) {
     const r = leerLista(texto), activos = db.clients;
+    const dest = (db.control && Array.isArray(db.control.destinos)) ? db.control.destinos : [];
+    // Sucursales de supermercados (Millán / Cencosud): su número de sucursal y de documento no son un importe de cliente; van en Control de partes y C.c.
+    const esSuc = (nombre) => { const n = ' ' + normNom(nombre) + ' '; return dest.some((d) => { const dn = normNom(d.nombre); const cod = String(d.cod || '').replace(/\D/g, ''); return (dn && n.indexOf(' ' + dn + ' ') >= 0) || (cod.length >= 6 && n.replace(/\s/g, '').indexOf(cod) >= 0); }); };
     const filas = r.filas.map((f) => {
       if (esDescartado(f.nombre)) return { nombre: f.nombre, monto: f.monto, id: null, estado: 'omitir', auto: true };
       const b = buscarCliente(activos, f.nombre);
+      if (!b && esSuc(f.nombre)) return { nombre: f.nombre, monto: f.monto, id: null, estado: 'omitir', auto: true, suc: true };
       return { nombre: f.nombre, monto: f.monto, id: b ? b.id : null, estado: b ? b.tipo : 'sin' };
     });
     return { filas, ignoradas: r.ignoradas, totalDeclarado: r.totalDeclarado, campo, fecha };
@@ -1760,7 +1772,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 89;
+  const VERSION = 90;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
@@ -3620,7 +3632,11 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
       const E = ctlEst(), tab = E.tab, ta0 = document.getElementById('ct-txt'); if (ta0) { E.txt = E.txt || {}; E.txt[tab] = ta0.value; }
       (navigator.clipboard && navigator.clipboard.readText ? navigator.clipboard.readText() : Promise.reject()).then((txt) => {
         txt = String(txt || '').trim(); if (!txt) return toast('El portapapeles está vacío.', 3500);
-        E.txt = E.txt || {}; E.txt[tab] = (E.txt[tab] ? E.txt[tab].replace(/\s+$/, '') + '\n' : '') + txt; render(); toast('Pegado en la tarjeta. Revisá y tocá AGREGAR.', 3500);
+        // Solo se toman las sucursales de Millán y Cencosud con su número de documento; el resto de los clientes se deja afuera.
+        const it = L.ctlLeerLineas(txt, ctlDB().destinos), buenos = it.filter((x) => !x.sinCliente && x.clave), otros = it.length - buenos.length;
+        if (!buenos.length) return toast('No encontré sucursales de Millán o Cencosud con su documento en lo copiado (' + it.length + ' renglones no son sucursales).', 6000);
+        E.txt = E.txt || {}; E.txt[tab] = (E.txt[tab] ? E.txt[tab].replace(/\s+$/, '') + '\n' : '') + buenos.map((x) => x.cod + ' ' + x.clave).join('\n');
+        render(); toast('Pegadas ' + buenos.length + ' sucursales con su documento' + (otros ? ' · ' + otros + ' renglones de otros clientes quedaron afuera' : '') + '. Revisá y tocá AGREGAR.', 6500);
       }, () => toast('No pude leer el portapapeles. Mantené apretado en el cuadro y elegí Pegar.', 4500));
     }
     else if (a === 'ct-dagregar') {
