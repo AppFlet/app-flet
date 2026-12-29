@@ -27,6 +27,7 @@ button,input{font:inherit}
 .btn.red{background:#fff;color:#B3261E;border:1px solid #B3261E}
 .btn.sm{height:46px;padding:0 14px;font-size:14px}
 .btn.on{background:#0F4C4F;color:#fff;border:0}
+select.btn{font:inherit;font-weight:700;padding:0 6px;text-align:center;text-align-last:center}
 .card{background:#fff;border:1px solid #DCE3E1;border-radius:14px;padding:10px 12px}
 .card.open{border:2px solid #0F4C4F;display:flex;flex-direction:column;gap:10px}
 .crow{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;min-height:44px;background:none;border:0;padding:0;text-align:left;color:inherit}
@@ -1773,7 +1774,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 91;
+  const VERSION = 92;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
@@ -2051,6 +2052,7 @@ html,body{overscroll-behavior-y:none}
     const rows = clientesOrd().filter((c) => c.active !== false).filter((c) => {
       if (q && !norm(c.name).includes(q)) return false;
       if (S.open === c.id) return true;
+      if (S.filtro === 'compras') { const t = getT(f, c.id); return !!t && Math.abs(Number(t.compra) || 0) >= 0.005; }
       if (S.solo) return Math.abs(L.saldoHasta(DB, c.id, f, true)) >= 0.005 || !!getT(f, c.id);
       return true;
     });
@@ -2279,7 +2281,7 @@ ${afect.length ? afect.slice(0, 40).map((x) => fila(x)).join('') + (afect.length
   function viewCierre() {
     return header('Cierre del día', true) +
       limpiezaBanner() + (diaBloqueado(S.fecha) ? lockBanner() : '') +
-      `<div class="btnrow"><button class="btn sm ghost" data-a="pg-abrir">📋 Pegar</button><button class="btn sm filt ${S.solo ? 'on' : 'ghost'}" data-a="solo" aria-pressed="${S.solo}">${S.solo ? 'Con saldo' : 'Todos'}</button><button class="btn sm ${S.todos ? 'on' : 'ghost'}" data-a="todos" aria-pressed="${S.todos}">${S.todos ? 'Cerrar todos' : 'Abrir todos'}</button><button class="btn sm ${(S.busq || S.q) ? 'on' : 'ghost'}" data-a="busq" aria-pressed="${!!(S.busq || S.q)}">🔍 Buscar</button></div>${(S.busq || S.q) ? `<div class="search"><div class="qw"><input id="q" type="text" inputmode="search" autocomplete="off" placeholder="Buscar cliente" aria-label="Buscar cliente" value="${esc(S.q)}"><button class="qx" data-a="qclear" aria-label="Cerrar búsqueda">✕</button></div></div>` : ''}` +
+      `<div class="btnrow"><button class="btn sm ghost" data-a="pg-abrir">📋 Pegar</button><select class="btn sm filt ${(S.solo || S.filtro === 'compras') ? 'on' : 'ghost'}" data-filtro="1" aria-label="Filtrar clientes"><option value="todos"${!S.solo && S.filtro !== 'compras' ? ' selected' : ''}>Todos</option><option value="saldo"${S.solo && S.filtro !== 'compras' ? ' selected' : ''}>Con saldo</option><option value="compras"${S.filtro === 'compras' ? ' selected' : ''}>Con compras</option></select><button class="btn sm ${S.todos ? 'on' : 'ghost'}" data-a="todos" aria-pressed="${S.todos}">${S.todos ? 'Cerrar todos' : 'Abrir todos'}</button><button class="btn sm ${(S.busq || S.q) ? 'on' : 'ghost'}" data-a="busq" aria-pressed="${!!(S.busq || S.q)}">🔍 Buscar</button></div>${(S.busq || S.q) ? `<div class="search"><div class="qw"><input id="q" type="text" inputmode="search" autocomplete="off" placeholder="Buscar cliente" aria-label="Buscar cliente" value="${esc(S.q)}"><button class="qx" data-a="qclear" aria-label="Cerrar búsqueda">✕</button></div></div>` : ''}` +
       `<div class="body" id="list">${listHTML()}</div><button class="upbtn" data-a="arriba" aria-label="Volver arriba" hidden>↑</button><div class="foot" id="foot">${footHTML()}</div>` + nav();
   }
 
@@ -4031,6 +4033,7 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
 
   app.addEventListener('change', (e) => {
     const t = e.target;
+    if (t.dataset && t.dataset.filtro) { S.filtro = t.value; S.solo = t.value === 'saldo'; render(); return; }
     if (t.dataset && t.dataset.gunit) { const E = goilE(); const n = document.getElementById('g-unew'); if (t.value === '__otro') { E.nueva = true; if (n) { n.style.display = ''; n.focus(); } } else { E.nueva = false; E.unit = t.value; render(); } return; }
     if (t.dataset && t.dataset.gstat) { goilE().statU = t.value; render(); return; }
     if (t.dataset && t.dataset.gkm) { const r = goilDB().cargas.find((x) => x.id === t.dataset.gkm); if (r) { r.km = t.value.trim() === '' ? null : Math.round(gNum(t.value)); if (persist()) render(); } return; }
