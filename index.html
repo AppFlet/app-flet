@@ -835,7 +835,8 @@ html,body{overscroll-behavior-y:none}
   // Estado: Anticipo = A - B - C; D = Anticipo - retiros del MES EN CURSO (ym = 'AAAA-MM'; sin ym usa el mes de hoy).
   function estadoRetiros(db, ym) {
     if (!ym) { const t = new Date(); ym = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0'); }
-    const e = db.retEstado || {}, A = Number(e.A) || 0, B = Number(e.B) || 0, C = Number(e.C) || 0, ret = retirosMes(db, ym).total;
+    const re_ = db.retEstado || {}, hoyM = new Date().getFullYear() + '-' + String(new Date().getMonth() + 1).padStart(2, '0');
+    const e = ym === hoyM ? re_ : ((re_.meses || {})[ym] || {}), A = Number(e.A) || 0, B = Number(e.B) || 0, C = Number(e.C) || 0, ret = retirosMes(db, ym).total;
     const anticipo = r2(A - B - C); return { anticipo, retiros: ret, D: r2(anticipo - ret) };
   }
   const CIERRE_MES = [['llssa', 'Saldo LLSSA'], ['pagosEf', 'Pagos efectivos'], ['mp', 'Mercado Pago'], ['transf', 'Transferencias'], ['cheques', 'Cheques'], ['afect', 'Afectaciones demoradas'], ['saldosCli', 'Saldos clientes'], ['conflicto', 'Mercadería en conflicto'], ['pesables', 'Pesables pendientes'], ['ajustesPend', 'Ajustes pendientes'], ['varios', 'Varios']];
@@ -1774,7 +1775,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 92;
+  const VERSION = 94;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
@@ -2692,6 +2693,80 @@ ${sel !== '__otro' && E.unit ? '<button class="chip" data-a="goil-baja" style="m
       S.modal = { title: '¿Dar de baja ' + u + '?', ok: 'DAR DE BAJA', danger: true, text: 'Deja de aparecer para cargar. Su historial se conserva en Estadísticas.', onOk: () => { g.patentes = g.patentes.filter((p) => p.nombre !== u); g.patentes.push({ id: gUid(), nombre: u, activa: false }); E.unit = ''; ok('Patente dada de baja'); } }; render();
     }
   }
+  // ---------- Gestión de mercaderías: códigos y cantidades a tratar, con pendientes/resueltas y quién gestionó ----------
+  const mercDB = () => { if (!Array.isArray(DB.merc)) DB.merc = []; return DB.merc; };
+  const mercE = () => S.merc || (S.merc = { tab: 'pend', rows: [{ cod: '', cant: '' }], obs: '' });
+  const mercPend = () => mercDB().filter((g) => g.estado !== 'res').length;
+  const mercFmt = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit' }) + ' ' + d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }); };
+  function mercLeerForm() {
+    const E = mercE(), rs = [];
+    document.querySelectorAll('.mc-row').forEach((r) => rs.push({ cod: r.querySelector('.mc-cod').value, cant: r.querySelector('.mc-cant').value }));
+    if (rs.length) E.rows = rs;
+    const o = document.getElementById('mc-obs'); if (o) E.obs = o.value;
+  }
+  // Junta las gestiones de otro celular (archivo de cierre): gana la que se tocó más tarde.
+  function mercMezclar(db, lista, aplicar) {
+    let n = 0; if (!Array.isArray(lista)) return { n };
+    if (!Array.isArray(db.merc)) db.merc = [];
+    lista.forEach((g) => {
+      if (!g || !g.id || !Array.isArray(g.items)) return;
+      const ya = db.merc.find((x) => x.id === g.id);
+      if (!ya) { n++; if (aplicar) db.merc.push(g); }
+      else if ((g.act || '') > (ya.act || '')) { n++; if (aplicar) Object.assign(ya, g); }
+    });
+    return { n };
+  }
+  function mercParaCierre() {
+    const lim = new Date(Date.now() - 45 * 864e5).toISOString();
+    return mercDB().filter((g) => g.estado !== 'res' || (g.act || '') >= lim);
+  }
+  function viewMerc() {
+    const E = mercE(), todas = mercDB().slice().sort((a, b) => (a.creado < b.creado ? 1 : -1));
+    const pend = todas.filter((g) => g.estado !== 'res'), res = todas.filter((g) => g.estado === 'res');
+    const aviso = `<div class="banner" style="margin:0 0 10px;${pend.length ? '' : 'background:#E8F5E9;border-color:#2E7D32'}"><b>${pend.length ? '⚠ ' + pend.length + (pend.length === 1 ? ' gestión pendiente' : ' gestiones pendientes') : '✔ No hay pendientes'}</b> · ${res.length} ${res.length === 1 ? 'resuelta' : 'resueltas'}</div>`;
+    const rows = E.rows.map((r, i) => `<div class="mc-row" style="display:flex;gap:8px;align-items:flex-end;margin-bottom:6px"><label class="f" style="flex:2;margin:0">Código<input class="mc-cod" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" value="${esc(r.cod)}" placeholder="Ej: 12345"></label><label class="f" style="flex:1;margin:0">Cantidad<input class="mc-cant" type="text" inputmode="decimal" autocomplete="off" value="${esc(r.cant)}" placeholder="0"></label>${E.rows.length > 1 ? `<button class="chip" data-a="merc-menos" data-v="${i}" aria-label="Quitar renglón" style="flex:0 0 auto;height:44px">✕</button>` : ''}</div>`).join('');
+    const form = `<section class="card sec"><h2>Nueva gestión</h2><b style="font-size:14px">Código/s a tratar</b><div style="margin-top:6px">${rows}</div>
+<button class="btn ghost sm" data-a="merc-mas" style="margin:2px 0 10px">＋ Agregar otro código</button>
+<label class="f">Observaciones<textarea id="mc-obs" rows="3" autocomplete="off" placeholder="Qué pasó / qué hay que hacer" style="width:100%;border-radius:12px;border:1px solid #C9D3D0;padding:10px;font:inherit;box-sizing:border-box">${esc(E.obs)}</textarea></label>
+<div class="btns" style="margin-top:8px"><button class="btn green" data-a="merc-guardar">GUARDAR GESTIÓN</button></div></section>`;
+    const tabs = `<div style="display:flex;gap:6px;margin:4px 0 8px">${[['pend', 'Pendientes (' + pend.length + ')'], ['res', 'Resueltas (' + res.length + ')']].map(([k, n]) => `<button class="btn ${E.tab === k ? 'on' : 'ghost'} sm" data-a="merc-tab" data-v="${k}" style="flex:1;height:46px">${n}</button>`).join('')}</div>`;
+    const lista = E.tab === 'res' ? res : pend;
+    const card = (g) => `<section class="card sec" style="border-left:6px solid ${g.estado === 'res' ? '#2E7D32' : '#E07B00'}">
+<div style="display:flex;justify-content:space-between;gap:8px"><b>${g.estado === 'res' ? '✔ Resuelta' : '⏳ Pendiente'}</b><small>${esc(mercFmt(g.creado))}</small></div>
+${g.items.map((it) => `<div class="rline"><span>Código <b>${esc(it.cod)}</b></span><b>× ${esc(it.cant)}</b></div>`).join('')}
+${g.obs ? `<p style="margin:6px 0;white-space:pre-wrap">${esc(g.obs)}</p>` : ''}
+<small style="display:block">Cargó: <b>${esc(g.por || '?')}</b> · ${esc(mercFmt(g.creado))}</small>
+${g.estado === 'res' ? `<small style="display:block">Resolvió: <b>${esc(g.resueltoPor || '?')}</b> · ${esc(mercFmt(g.resueltoEl))}</small>` : `<div class="btns" style="margin-top:8px"><button class="btn green" data-a="merc-res" data-v="${esc(g.id)}">RESOLVER</button></div>`}</section>`;
+    return subHeader('📦 Mercaderías') + `<div class="body">${aviso}${form}${tabs}${lista.length ? lista.map(card).join('') : `<div class="empty">${E.tab === 'res' ? 'Todavía no hay gestiones resueltas.' : 'No hay gestiones pendientes.'}</div>`}<p style="text-align:center"><small>Cada gestión guarda la fecha y quién la cargó o resolvió. Se guarda en este celular y viaja con Enviar cierre.</small></p></div>` + nav();
+  }
+  function mercAccion(a, v) {
+    const E = mercE();
+    if (a === 'merc-tab') { mercLeerForm(); E.tab = v; render(); }
+    else if (a === 'merc-mas') { mercLeerForm(); E.rows.push({ cod: '', cant: '' }); render(); }
+    else if (a === 'merc-menos') { mercLeerForm(); E.rows.splice(Number(v), 1); if (!E.rows.length) E.rows = [{ cod: '', cant: '' }]; render(); }
+    else if (a === 'merc-guardar') {
+      mercLeerForm();
+      const items = [];
+      for (const r of E.rows) {
+        const cod = String(r.cod || '').trim(), cant = String(r.cant || '').trim();
+        if (!cod && !cant) continue;
+        if (!cod) return toast('Falta el código en un renglón.', 3500);
+        if (!cant) return toast('Falta la cantidad del código ' + cod + '.', 3500);
+        items.push({ cod: cod.toUpperCase(), cant });
+      }
+      if (!items.length) return toast('Cargá al menos un código con su cantidad.', 3500);
+      const ahora = new Date().toISOString();
+      mercDB().push({ id: gUid(), creado: ahora, por: S.name || '?', items, obs: String(E.obs || '').trim(), estado: 'pend', act: ahora });
+      E.rows = [{ cod: '', cant: '' }]; E.obs = ''; E.tab = 'pend';
+      if (persist()) { toast('Gestión guardada como pendiente', 3000); render(); }
+    }
+    else if (a === 'merc-res') {
+      const g = mercDB().find((x) => x.id === v); if (!g) return;
+      S.modal = { title: '¿Marcar como resuelta?', ok: 'RESOLVER', danger: false, text: 'Códigos: <b>' + g.items.map((x) => esc(x.cod) + ' × ' + esc(x.cant)).join(', ') + '</b><br>Queda anotado que la resolvió <b>' + esc(S.name || '?') + '</b> hoy.',
+        onOk: () => { const ahora = new Date().toISOString(); g.estado = 'res'; g.resueltoEl = ahora; g.resueltoPor = S.name || '?'; g.act = ahora; if (persist()) { toast('Gestión resuelta', 3000); render(); } } };
+      render();
+    }
+  }
   function viewMasRouter() {
     switch (S.sub) {
       case 'historial': return viewHistorial();
@@ -2703,6 +2778,7 @@ ${sel !== '__otro' && E.unit ? '<button class="chip" data-a="goil-baja" style="m
       case 'tokens': return viewTokens();
       case 'control': return viewControl();
       case 'goil': return viewGoil();
+      case 'merc': return viewMerc();
       case 'reubicar': return viewReubicar();
       case 'informe': return viewInforme();
       case 'lector': return viewLector();
@@ -2732,6 +2808,7 @@ ${window.Licencia && window.Licencia.requerida ? row('licencia', 'Licencia', esc
 ${row('notas', 'Bitácora', 'Notas del día', false)}
 ${row('pasar', 'Pasar datos entre celulares', 'Enviar cierre, sumar cierre y saldos', false)}
 ${row('control', 'Control de partes dev. y C.c.', 'Remitos y facturas afectados por LLSSA', false)}
+${row('merc', 'Gestión de mercaderías', mercPend() ? '⚠ ' + mercPend() + (mercPend() === 1 ? ' pendiente' : ' pendientes') : 'Códigos y cantidades a tratar · sin pendientes', false)}
 ${row('tokens', 'Tokens y control', 'Autorizaciones del titular', false)}
 ${DB.config.lector ? row('lector', 'Lector de fotos', 'Configurado ✓', false) : ''}
 <div class="empty" style="padding:14px 6px 4px;font-size:14px;font-weight:700;color:#7A3E00;text-align:left">🔒 Con PIN del titular</div>
@@ -3148,7 +3225,7 @@ ${nuevo ? '' : `<button class="btn ${c.active === false ? 'ghost' : 'red'}" data
       onOk: async () => { const x = await compartir(nombre, blob); if (x === 'ok') toast('Listo, enviado.', 3000); else if (x === 'no') toast('Este celular no abre el menú. Mandalo desde WhatsApp → 📎 → Documento.', 6000); } };
     render(); return true;
   }
-  const datosCompletos = () => ({ exportedAt: new Date().toISOString(), clients: DB.clients, allTxns: DB.allTxns, arqueo: DB.arqueo, logisticaTxns: DB.logisticaTxns, baseSemana: DB.baseSemana, notas: DB.notas, retirosArch: DB.retirosArch, retEstado: DB.retEstado, estCompras: DB.estCompras, comprasConf: DB.comprasConf || {}, reubic: DB.reubic || {}, envios: DB.envios || {}, facturas: DB.facturas || {}, control: DB.control || { partes: [], cc: [] } });
+  const datosCompletos = () => ({ exportedAt: new Date().toISOString(), clients: DB.clients, allTxns: DB.allTxns, arqueo: DB.arqueo, logisticaTxns: DB.logisticaTxns, baseSemana: DB.baseSemana, notas: DB.notas, retirosArch: DB.retirosArch, retEstado: DB.retEstado, estCompras: DB.estCompras, comprasConf: DB.comprasConf || {}, reubic: DB.reubic || {}, envios: DB.envios || {}, facturas: DB.facturas || {}, control: DB.control || { partes: [], cc: [] }, merc: DB.merc || [] });
   function marcarRespaldo() {
     DB.config.respaldo = Date.now();
     try { localStorage.setItem(KEY, JSON.stringify(DB)); } catch (e) {}
@@ -3194,7 +3271,7 @@ ${nuevo ? '' : `<button class="btn ${c.active === false ? 'ghost' : 'red'}" data
         title: '¿Restaurar este respaldo?', ok: 'RESTAURAR', danger: true,
         text: `Trae <b>${o.clients.length} clientes</b> y <b>${dias} días</b>${o.exportedAt ? ' (hecho el ' + esc(o.exportedAt.slice(0, 10)) + ')' : ''}.<br><br><b>Reemplaza todo lo que hay ahora en este celular.</b>${aviso}`,
         onOk: () => {
-          DB = Object.assign(blank(), { clients: o.clients, allTxns: o.allTxns, arqueo: o.arqueo || {}, logisticaTxns: o.logisticaTxns || {}, baseSemana: o.baseSemana || blank().baseSemana, notas: o.notas || [], retirosArch: o.retirosArch || {}, retEstado: o.retEstado || blank().retEstado, estCompras: o.estCompras || blank().estCompras, comprasConf: o.comprasConf || {}, reubic: o.reubic || {}, envios: o.envios || {}, facturas: o.facturas || {}, transf: o.transf || {}, goil: o.goil && Array.isArray(o.goil.cargas) ? o.goil : DB.goil, fotosIdx: o.fotosIdx || {}, control: o.control && o.control.partes ? o.control : { partes: [], cc: [] }, config: DB.config });
+          DB = Object.assign(blank(), { clients: o.clients, allTxns: o.allTxns, arqueo: o.arqueo || {}, logisticaTxns: o.logisticaTxns || {}, baseSemana: o.baseSemana || blank().baseSemana, notas: o.notas || [], retirosArch: o.retirosArch || {}, retEstado: o.retEstado || blank().retEstado, estCompras: o.estCompras || blank().estCompras, comprasConf: o.comprasConf || {}, reubic: o.reubic || {}, envios: o.envios || {}, facturas: o.facturas || {}, transf: o.transf || {}, goil: o.goil && Array.isArray(o.goil.cargas) ? o.goil : DB.goil, fotosIdx: o.fotosIdx || {}, control: o.control && o.control.partes ? o.control : { partes: [], cc: [] }, merc: Array.isArray(o.merc) ? o.merc : (DB.merc || []), config: DB.config });
           if (Array.isArray(o.fotos)) restaurarFotos(o.fotos);
           if (persist()) toast('Respaldo efectuado', 3000);
         }
@@ -3337,8 +3414,12 @@ ${inp('lg-pa', 'Pagos afectados', fv(rec.pagosAfectado), 'data-lg="1"')}${coOk ?
   }
   const ESTADO_CAMPOS = [['A', 'A · Total Flete acumulado'], ['B', 'B · Total Formu acumulado'], ['C', 'C · Total F. Garantía acumulado']];
   const vrCol = (n, okNeg) => (Math.abs(n) < 0.005 ? '#1B2B2A' : ((n < 0) === okNeg ? '#1E7A46' : '#B3261E'));
+  const retYm = () => S.rcalc || today().slice(0, 7);
+  const retObj = (ym) => { ym = ym || retYm(); if (ym === today().slice(0, 7)) return DB.retEstado; DB.retEstado.meses = DB.retEstado.meses || {}; return DB.retEstado.meses[ym] || (DB.retEstado.meses[ym] = { A: 0, B: 0, C: 0 }); };
+  const retMesesAnt = () => { const hoy = today().slice(0, 7), set = new Set(Object.keys(DB.retirosArch || {})); Object.keys(DB.arqueo || {}).concat(Object.keys(DB.allTxns || {})).forEach((d) => set.add(d.slice(0, 7))); Object.keys(DB.retEstado.meses || {}).forEach((m) => set.add(m)); return Array.from(set).filter((m) => /^\d{4}-\d{2}$/.test(m) && m < hoy).sort().reverse(); };
+  const retMesTxt = (ym) => { const [y, m] = ym.split('-').map(Number); const t = new Date(y, m - 1, 1).toLocaleDateString('es-AR', { month: 'long', year: 'numeric' }); return t.charAt(0).toUpperCase() + t.slice(1); };
   function retEstadoHTML() {
-    const e = L.estadoRetiros(DB, today().slice(0, 7));
+    const e = L.estadoRetiros(DB, retYm());
     return `<div class="rline"><span>Anticipo (A − B − C)</span><b id="re-ant">${L.fmtAR(e.anticipo)}</b></div>
 <div class="rline big"><span>D · Estado (Anticipo − Retiros del mes)</span><b id="re-d" style="color:${e.D > 0.004 ? '#1E7A46' : e.D < -0.004 ? '#B3261E' : '#1B2B2A'}">${L.fmtAR(e.D)}</b></div>
 <p style="margin:2px 0 6px;font-size:13px;color:#55625F"><b style="color:#B3261E">Negativo = falta</b> · <b style="color:#1E7A46">Positivo = sobra</b></p>`;
@@ -3348,14 +3429,15 @@ ${inp('lg-pa', 'Pagos afectados', fv(rec.pagosAfectado), 'data-lg="1"')}${coOk ?
     return `<div class="rline big"><span>Resultado</span><b id="rc-res" style="color:${r < -0.004 ? '#1E7A46' : r > 0.004 ? '#B3261E' : '#1B2B2A'}">${L.fmtAR(r)}</b></div><p class="arsub">Negativo: sobra · Positivo: falta</p>`;
   }
   function viewRetiros() {
-    const ym = S.rmes || today().slice(0, 7), r = L.retirosMes(DB, ym), [y, m] = ym.split('-').map(Number), E = DB.retEstado, ref = E.ref;
+    const ym = S.rmes || today().slice(0, 7), r = L.retirosMes(DB, ym), [y, m] = ym.split('-').map(Number), ref = DB.retEstado.ref, E = retObj();
     const mes = new Date(y, m - 1, 1).toLocaleDateString('es-AR', { month: 'long', year: 'numeric' });
     const fch = (f) => f.slice(8, 10) + '/' + f.slice(5, 7) + '/' + f.slice(0, 4);
     const filas = r.filas.map((x) => `<div class="card" style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><span><b>${esc(fch(x.fecha))}</b><small style="display:block;color:#55625F">${x.nf ? 'Retiro ' + L.fmtAR(x.nf) : ''}${x.ajustes.map((j) => (x.nf ? ' · ' : '') + 'Ajuste ' + esc(j.nombre) + ' ' + L.fmtAR(j.monto)).join('')}</small></span><b>${L.fmtAR(x.total)}</b></div>`).join('');
     const ant = r.anterior ? `<div class="card" style="display:flex;justify-content:space-between;gap:10px"><span><b>Retiros anteriores a la última limpieza</b><small style="display:block;color:#55625F">Ya sumados al total del mes</small></span><b>${L.fmtAR(r.anterior)}</b></div>` : '';
     return subHeader('Retiros') + `<div class="body">
-<div class="card res" style="padding:16px"><div style="font-size:13px;color:#55625F">RETIROS DE ${esc(new Date(+today().slice(0, 4), +today().slice(5, 7) - 1, 1).toLocaleDateString('es-AR', { month: 'long', year: 'numeric' }).toUpperCase())} (mes en curso)</div><div style="font-size:30px;font-weight:800;margin:4px 0" id="re-fecha">$${L.fmtAR(L.retirosMes(DB, today().slice(0, 7)).total)}</div></div>
-<section class="card sec"><h2>Estado</h2><div class="grid2">${ESTADO_CAMPOS.map(([k, t]) => inp('re-' + k, t, fv(E[k]), 'data-ret="' + k + '"')).join('')}</div>${retEstadoHTML()}<button class="btn ghost" data-a="re-limpiar" style="width:100%;margin-top:6px${(E.A || E.B || E.C) ? '' : ';opacity:.4'}"${(E.A || E.B || E.C) ? '' : ' disabled'}>LIMPIAR</button></section>
+<div class="card res" style="padding:16px"><div style="font-size:13px;color:#55625F">RETIROS DE ${esc(retMesTxt(retYm()).toUpperCase())} ${retYm() === today().slice(0, 7) ? '(mes en curso)' : '(mes anterior)'}</div><div style="font-size:30px;font-weight:800;margin:4px 0" id="re-fecha">$${L.fmtAR(L.retirosMes(DB, retYm()).total)}</div>
+<label class="f" style="margin:6px 0 0">Ver otro mes para calcular de nuevo<select data-rcalc="1" style="width:100%;height:46px;border-radius:10px;border:1px solid #0F4C4F;padding:0 8px;background:#fff;font-size:16px;font-weight:700"><option value=""${retYm() === today().slice(0, 7) ? ' selected' : ''}>${esc(retMesTxt(today().slice(0, 7)))} (mes en curso)</option>${retMesesAnt().map((m) => `<option value="${m}"${retYm() === m ? ' selected' : ''}>${esc(retMesTxt(m))}</option>`).join('')}</select></label></div>
+<section class="card sec"><h2>Estado${retYm() === today().slice(0, 7) ? '' : ' · ' + esc(retMesTxt(retYm()))}</h2><div class="grid2">${ESTADO_CAMPOS.map(([k, t]) => inp('re-' + k, t, fv(E[k]), 'data-ret="' + k + '"')).join('')}</div>${retEstadoHTML()}<button class="btn ghost" data-a="re-limpiar" style="width:100%;margin-top:6px${(E.A || E.B || E.C) ? '' : ';opacity:.4'}"${(E.A || E.B || E.C) ? '' : ' disabled'}>LIMPIAR</button></section>
 <section class="card sec"><h2>Cierre mes</h2><div class="grid2">${L.CIERRE_MES.map(([k, t]) => inp('rc-' + k, t, fv((E.cierre || {})[k]), 'data-rc="' + k + '"')).join('')}</div><div id="rc-box">${retCierreResHTML()}</div>
 <button class="btn green" data-a="rc-fin" style="width:100%;margin-top:6px">FINALIZAR CIERRE</button></section>
 <section class="card sec"><h2>Historial</h2>
@@ -3401,6 +3483,7 @@ ${un ? '<button class="btn" data-a="p-saldos" style="width:100%">ENVIAR DATOS</b
     if (DB.envios && DB.envios[f]) { c.cambios = pend.df; c.reubic = pend.reub; c.motivo = motivo || ''; }
     if (DB.facturas && DB.facturas[f]) c.facturas = DB.facturas[f];
     if (DB.transf && DB.transf[f]) c.transf = DB.transf[f];
+    { const m = mercParaCierre(); if (m.length) c.merc = m; } // gestión de mercaderías
     try { // fotos de comprobantes del día (viajan con el cierre)
       const ix = (DB.fotosIdx || {})[f] || {}, ids = [].concat(...Object.keys(ix).map((k) => ix[k]));
       if (ids.length) { const fs = await fotosPorIds(ids); if (fs.length) { c.fotosIdx = ix; c.fotos = fs; } }
@@ -3479,10 +3562,10 @@ ${un ? '<button class="btn" data-a="p-saldos" style="width:100%">ENVIAR DATOS</b
       const dest = Array.isArray(c.destrabes) ? c.destrabes : [];
       const hh = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hour12: false }); };
       const destTxt = dest.length ? `<span style="display:block;border:1px solid #E07B00;border-radius:12px;background:#FFF3E0;text-align:left;margin:8px 0;padding:10px;font-size:15px"><b style="color:#9A5600">🔓 Destrabes en este día</b>${dest.map((x) => '<br>• ' + esc(hh(x.el)) + ' · ' + esc(x.por || '?') + ' · ' + esc(x.que || 'autorización') + ' (' + esc(x.via || '') + ')').join('')}<br><small>Controlá que los cambios de arriba sean solo los que correspondían.</small></span>` : '';
-      const hay = (Array.isArray(c.fotos) && c.fotos.length) || camb.length || p.agregados.length || p.completados.length || p.arqueo === 'agregado' || p.logistica === 'agregado' || p.arqueo === 'completado' || p.logistica === 'completado';
+      const mp = mercMezclar(DB, c.merc, false), hay = mp.n > 0 || (Array.isArray(c.fotos) && c.fotos.length) || camb.length || p.agregados.length || p.completados.length || p.arqueo === 'agregado' || p.logistica === 'agregado' || p.arqueo === 'completado' || p.logistica === 'completado';
       S.modal = { title: camb.length || reub.length ? 'Cierre con cambios' : '¿Sumar este cierre?', ok: hay ? (camb.length ? 'APLICAR' : 'SUMAR') : 'ENTENDIDO', danger: false,
-        text: `Cierre del <b>${esc(fechaLarga(c.fecha))}</b> mandado por <b>${esc(c.de || '?')}</b>.${cambTxt}${destTxt}<br><br>Se agregan <b>${p.agregados.length}</b> clientes${p.arqueo === 'agregado' ? ' + arqueo' : ''}${p.logistica === 'agregado' ? ' + logística' : ''}.${p.completados.length || p.arqueo === 'completado' || p.logistica === 'completado' ? `<br>Se completan datos que faltaban en <b>${p.completados.length}</b> clientes${p.arqueo === 'completado' ? ' + arqueo' : ''}${p.logistica === 'completado' ? ' + logística' : ''}.` : ''}<br>${Array.isArray(c.fotos) && c.fotos.length ? '<br>Trae <b>' + c.fotos.length + ' foto(s)</b> de comprobantes.' : ''}<br>Ya estaban iguales: ${p.iguales.length}.${lst('Ya tenían otro dato (queda lo tuyo)', p.conflictos)}${p.arqueo === 'conflicto' ? '<br>El arqueo ya tenía otro dato (queda el tuyo).' : ''}${p.logistica === 'conflicto' ? '<br>La logística ya tenía otro dato (queda la tuya).' : ''}${lst('Clientes que no existen acá (no se suman)', p.desconocidos)}`,
-        onOk: () => { if (!hay) return; L.sumarCierre(DB, c, true); L.aplicarCambios(DB, c.fecha, camb); if (c.facturas && typeof c.facturas === 'object') Object.keys(c.facturas).forEach((id) => { if (!factDe(c.fecha, id)) setFact(c.fecha, id, c.facturas[id]); }); if (c.transf && typeof c.transf === 'object') Object.keys(c.transf).forEach((id) => { const o = c.transf[id] || {}, t0 = trDe(c.fecha, id); if (!t0.banco && o.banco) setTr(c.fecha, id, 'banco', o.banco); if (!t0.nro && o.nro) setTr(c.fecha, id, 'nro', o.nro); }); S.fecha = c.fecha; if (persist()) toast('Cierre sumado', 3500); sumarFotosCierre(c); } };
+        text: `Cierre del <b>${esc(fechaLarga(c.fecha))}</b> mandado por <b>${esc(c.de || '?')}</b>.${cambTxt}${destTxt}${mp.n ? '<br><br>📦 Trae <b>' + mp.n + '</b> gestión(es) de mercaderías nuevas o actualizadas.' : ''}<br><br>Se agregan <b>${p.agregados.length}</b> clientes${p.arqueo === 'agregado' ? ' + arqueo' : ''}${p.logistica === 'agregado' ? ' + logística' : ''}.${p.completados.length || p.arqueo === 'completado' || p.logistica === 'completado' ? `<br>Se completan datos que faltaban en <b>${p.completados.length}</b> clientes${p.arqueo === 'completado' ? ' + arqueo' : ''}${p.logistica === 'completado' ? ' + logística' : ''}.` : ''}<br>${Array.isArray(c.fotos) && c.fotos.length ? '<br>Trae <b>' + c.fotos.length + ' foto(s)</b> de comprobantes.' : ''}<br>Ya estaban iguales: ${p.iguales.length}.${lst('Ya tenían otro dato (queda lo tuyo)', p.conflictos)}${p.arqueo === 'conflicto' ? '<br>El arqueo ya tenía otro dato (queda el tuyo).' : ''}${p.logistica === 'conflicto' ? '<br>La logística ya tenía otro dato (queda la tuya).' : ''}${lst('Clientes que no existen acá (no se suman)', p.desconocidos)}`,
+        onOk: () => { if (!hay) return; mercMezclar(DB, c.merc, true); L.sumarCierre(DB, c, true); L.aplicarCambios(DB, c.fecha, camb); if (c.facturas && typeof c.facturas === 'object') Object.keys(c.facturas).forEach((id) => { if (!factDe(c.fecha, id)) setFact(c.fecha, id, c.facturas[id]); }); if (c.transf && typeof c.transf === 'object') Object.keys(c.transf).forEach((id) => { const o = c.transf[id] || {}, t0 = trDe(c.fecha, id); if (!t0.banco && o.banco) setTr(c.fecha, id, 'banco', o.banco); if (!t0.nro && o.nro) setTr(c.fecha, id, 'nro', o.nro); }); S.fecha = c.fecha; if (persist()) toast('Cierre sumado', 3500); sumarFotosCierre(c); } };
       render();
     }
   }
@@ -3604,6 +3687,7 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
     else if (a === 'back') { S.buf = S.buf.slice(0, -1); render(); }
     else if (a === 'lock') { S.logged = false; S.titularUntil = 0; S.buf = ''; S.stage = 'entrar'; S.msg = ''; render(); }
     else if (a.startsWith('goil-')) goilAccion(a, v);
+    else if (a.startsWith('merc-')) mercAccion(a, v);
     else if (a === 'tab') { S.tab = v; S.sub = null; S.pegar = null; S.selCli = null; render(); }
     else if (a === 'cal-abrir') { S.cal = { ym: S.fecha.slice(0, 7) }; render(); }
     else if (a === 'cal-cerrar') { S.cal = null; render(); }
@@ -3894,8 +3978,8 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
     else if (a === 'pm-borrar') { e.preventDefault(); const ym = infEstado().pmYm; S.modal = { title: '¿Borrar lo pegado?', ok: 'SÍ, BORRAR', cancel: 'ATRÁS', danger: true, text: 'Se quita el total pegado de <b>' + esc(mesNombre(ym)) + '</b>. El informe vuelve a usar lo que haya en la app.', onOk: () => { L.borrarPegado(DB, ym); persist(); toast('Borrado', 2500); render(); } }; render(); }
     else if (a === 'imp-borrar') { e.preventDefault(); S.modal = { title: '¿Borrar lo importado?', ok: 'SÍ, BORRAR', cancel: 'ATRÁS', danger: true, text: 'Se borran las compras importadas de respaldos viejos. Podés volver a importarlas.', onOk: () => { L.borrarImportado(DB); persist(); toast('Importado borrado', 2500); render(); } }; render(); }
     else if (a === 're-limpiar') {
-      const E = DB.retEstado; if (!E.A && !E.B && !E.C) return;
-      S.modal = { title: '¿Limpiar A, B y C?', ok: 'SÍ, limpiar', cancel: 'NO', danger: true, text: 'Se borran los valores de A, B y C. No se toca el cierre de referencia, el Cierre mes ni el historial de retiros.', onOk: () => { E.A = 0; E.B = 0; E.C = 0; persist(); render(); } };
+      const E = retObj(), ant = retYm() !== today().slice(0, 7); if (!E.A && !E.B && !E.C) return;
+      S.modal = { title: '¿Limpiar A, B y C?', ok: 'SÍ, limpiar', cancel: 'NO', danger: true, text: (ant ? 'Se borran los valores de A, B y C de <b>' + esc(retMesTxt(retYm())) + '</b> y volvés al acumulado del mes en curso. ' : 'Se borran los valores de A, B y C. ') + 'No se toca el cierre de referencia, el Cierre mes ni el historial de retiros.', onOk: () => { E.A = 0; E.B = 0; E.C = 0; S.rcalc = null; persist(); render(); } };
       render();
     }
     else if (a === 'rc-quitar') { DB.retEstado.ref = null; persist(); render(); }
@@ -3917,6 +4001,7 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
       else if (v === 'licencia') window.Licencia.abrir();
       else if (v === 'informe') requirePin(() => { S.inf = null; S.sub = 'informe'; render(); });
       else if (v === 'control') { S.sub = 'control'; render(); }
+      else if (v === 'merc') { S.sub = 'merc'; render(); }
       else if (v === 'goil') requirePin(() => { S.sub = 'goil'; render(); });
       else if (v === 'mail') requirePin(() => { S.sub = 'mail'; render(); });
       else if (v === 'reubicar') autorizar(() => { S.reuAut = true; S.reu = null; S.sub = 'reubicar'; render(); }, 'Re-ubicar un cobro');
@@ -3927,7 +4012,7 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
       else if (v === 'clientes') requirePin(() => { S.sub = 'clientes'; S.hq = ''; render(); });
       else if (v === 'notas') { S.sub = 'notas'; render(); }
       else if (v === 'resumen') requirePin(() => { S.sub = 'resumen'; S.rdia = S.fecha; render(); });
-      else if (v === 'retiros') requirePin(() => { S.sub = 'retiros'; S.rmes = today().slice(0, 7); render(); }, true);
+      else if (v === 'retiros') requirePin(() => { S.sub = 'retiros'; S.rmes = today().slice(0, 7); S.rcalc = null; render(); }, true);
       else if (v === 'pasar') { S.sub = 'pasar'; render(); }
       else if (v === 'archivar') requirePin(() => { S.sub = 'archivar'; S.arcOk = false; S.corte = null; render(); });
       else if (v === 'lector') { S.pegar = null; S.sub = 'lector'; render(); }
@@ -4022,9 +4107,10 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
     }
     else if (t.dataset && (t.dataset.ret || t.dataset.rc)) {
       const n = L.parseAR(t.value), v = isNaN(n) ? 0 : n;
-      if (t.dataset.ret) DB.retEstado[t.dataset.ret] = v; else { DB.retEstado.cierre = DB.retEstado.cierre || {}; DB.retEstado.cierre[t.dataset.rc] = v; }
+      if (t.dataset.ret) retObj()[t.dataset.ret] = v; else { DB.retEstado.cierre = DB.retEstado.cierre || {}; DB.retEstado.cierre[t.dataset.rc] = v; }
       const set = (id, h) => { const e = document.getElementById(id); if (e) e.innerHTML = h; };
-      if (t.dataset.ret) { const e = L.estadoRetiros(DB, today().slice(0, 7)); set('re-ant', L.fmtAR(e.anticipo)); const d = document.getElementById('re-d'); if (d) { d.textContent = L.fmtAR(e.D); d.style.color = e.D > 0.004 ? '#1E7A46' : e.D < -0.004 ? '#B3261E' : '#1B2B2A'; } }
+      if (t.dataset.ret) { const lb = document.querySelector('[data-a=re-limpiar]'); if (lb) { const o = retObj(), on = !!(o.A || o.B || o.C); lb.disabled = !on; lb.style.opacity = on ? '' : '.4'; } }
+      if (t.dataset.ret) { const e = L.estadoRetiros(DB, retYm()); set('re-ant', L.fmtAR(e.anticipo)); const d = document.getElementById('re-d'); if (d) { d.textContent = L.fmtAR(e.D); d.style.color = e.D > 0.004 ? '#1E7A46' : e.D < -0.004 ? '#B3261E' : '#1B2B2A'; } }
       else set('rc-box', retCierreResHTML());
       clearTimeout(S.retT); S.retT = setTimeout(() => { persist(); }, 400);
     }
@@ -4033,6 +4119,7 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
 
   app.addEventListener('change', (e) => {
     const t = e.target;
+    if (t.dataset && t.dataset.rcalc) { S.rcalc = t.value || null; render(); return; }
     if (t.dataset && t.dataset.filtro) { S.filtro = t.value; S.solo = t.value === 'saldo'; render(); return; }
     if (t.dataset && t.dataset.gunit) { const E = goilE(); const n = document.getElementById('g-unew'); if (t.value === '__otro') { E.nueva = true; if (n) { n.style.display = ''; n.focus(); } } else { E.nueva = false; E.unit = t.value; render(); } return; }
     if (t.dataset && t.dataset.gstat) { goilE().statU = t.value; render(); return; }
