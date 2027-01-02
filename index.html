@@ -1775,7 +1775,7 @@ html,body{overscroll-behavior-y:none}
 <script>'use strict';
 (function () {
   const root = window;
-  const VERSION = 94;
+  const VERSION = 95;
   const L = window.R284;
   const KEY = 'r284.v1';
   const NAMEKEY = 'r284.nombre';
@@ -3434,12 +3434,18 @@ ${inp('lg-pa', 'Pagos afectados', fv(rec.pagosAfectado), 'data-lg="1"')}${coOk ?
     const fch = (f) => f.slice(8, 10) + '/' + f.slice(5, 7) + '/' + f.slice(0, 4);
     const filas = r.filas.map((x) => `<div class="card" style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start"><span><b>${esc(fch(x.fecha))}</b><small style="display:block;color:#55625F">${x.nf ? 'Retiro ' + L.fmtAR(x.nf) : ''}${x.ajustes.map((j) => (x.nf ? ' · ' : '') + 'Ajuste ' + esc(j.nombre) + ' ' + L.fmtAR(j.monto)).join('')}</small></span><b>${L.fmtAR(x.total)}</b></div>`).join('');
     const ant = r.anterior ? `<div class="card" style="display:flex;justify-content:space-between;gap:10px"><span><b>Retiros anteriores a la última limpieza</b><small style="display:block;color:#55625F">Ya sumados al total del mes</small></span><b>${L.fmtAR(r.anterior)}</b></div>` : '';
-    return subHeader('Retiros') + `<div class="body">
+    const hist = (DB.retEstado.hist || []).slice().sort((a, b) => (a.fecha < b.fecha ? 1 : -1)), hoyM = today().slice(0, 7);
+    const faltan = retMesesAnt().filter((mm) => { const t = new Date(+hoyM.slice(0, 4), +hoyM.slice(5, 7) - 1 - 3, 1), lim = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0'); return mm >= lim && L.retirosMes(DB, mm).total !== 0 && !hist.some((h) => h.ym === mm); });
+    const avisoFalta = faltan.map((mm) => `<div class="banner" style="margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:8px"><span><b>⚠ ${esc(retMesTxt(mm))}</b>: no se guardó el cálculo del mes cerrado.</span><button class="btn sm green" data-a="re-gen" data-v="${mm}" style="flex:0 0 auto">GENERAR CÁLCULO MES CERRADO</button></div>`).join('');
+    const fchH = (iso) => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: 'numeric' }); };
+    const histHTML = hist.length ? hist.map((h) => { const ult = new Date(+h.ym.slice(0, 4), +h.ym.slice(5, 7), 0), dia = new Date(h.fecha), finMes = dia.getFullYear() === ult.getFullYear() && dia.getMonth() === ult.getMonth() && dia.getDate() === ult.getDate(); return `<div class="card" style="margin:0 0 8px"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(retMesTxt(h.ym))}</b><small>Guardado ${esc(fchH(h.fecha))} · ${esc(h.por || '?')}</small></div>${finMes ? '' : '<small style="color:#7A3E00">No se guardó el último día del mes</small>'}<div class="rline"><span>A · Flete</span><b>${L.fmtAR(h.A)}</b></div><div class="rline"><span>B · Formu</span><b>${L.fmtAR(h.B)}</b></div><div class="rline"><span>C · F. Garantía</span><b>${L.fmtAR(h.C)}</b></div><div class="rline"><span>Anticipo (A − B − C)</span><b>${L.fmtAR(h.anticipo)}</b></div><div class="rline"><span>Retiros del mes</span><b>${L.fmtAR(h.retiros)}</b></div><div class="rline big"><span>D · Estado</span><b style="color:${h.D > 0.004 ? '#1E7A46' : h.D < -0.004 ? '#B3261E' : '#1B2B2A'}">${L.fmtAR(h.D)}</b></div></div>`; }).join('') : '<div class="empty">Todavía no guardaste ningún cálculo.</div>';
+    return subHeader('Retiros') + `<div class="body">${avisoFalta}
 <div class="card res" style="padding:16px"><div style="font-size:13px;color:#55625F">RETIROS DE ${esc(retMesTxt(retYm()).toUpperCase())} ${retYm() === today().slice(0, 7) ? '(mes en curso)' : '(mes anterior)'}</div><div style="font-size:30px;font-weight:800;margin:4px 0" id="re-fecha">$${L.fmtAR(L.retirosMes(DB, retYm()).total)}</div>
 <label class="f" style="margin:6px 0 0">Ver otro mes para calcular de nuevo<select data-rcalc="1" style="width:100%;height:46px;border-radius:10px;border:1px solid #0F4C4F;padding:0 8px;background:#fff;font-size:16px;font-weight:700"><option value=""${retYm() === today().slice(0, 7) ? ' selected' : ''}>${esc(retMesTxt(today().slice(0, 7)))} (mes en curso)</option>${retMesesAnt().map((m) => `<option value="${m}"${retYm() === m ? ' selected' : ''}>${esc(retMesTxt(m))}</option>`).join('')}</select></label></div>
-<section class="card sec"><h2>Estado${retYm() === today().slice(0, 7) ? '' : ' · ' + esc(retMesTxt(retYm()))}</h2><div class="grid2">${ESTADO_CAMPOS.map(([k, t]) => inp('re-' + k, t, fv(E[k]), 'data-ret="' + k + '"')).join('')}</div>${retEstadoHTML()}<button class="btn ghost" data-a="re-limpiar" style="width:100%;margin-top:6px${(E.A || E.B || E.C) ? '' : ';opacity:.4'}"${(E.A || E.B || E.C) ? '' : ' disabled'}>LIMPIAR</button></section>
+<section class="card sec"><h2>Estado${retYm() === today().slice(0, 7) ? '' : ' · ' + esc(retMesTxt(retYm()))}</h2><div class="grid2">${ESTADO_CAMPOS.map(([k, t]) => inp('re-' + k, t, fv(E[k]), 'data-ret="' + k + '"')).join('')}</div>${retEstadoHTML()}<div style="display:flex;gap:8px;margin-top:6px"><button class="btn ghost" data-a="re-limpiar" style="flex:1${(E.A || E.B || E.C) ? '' : ';opacity:.4'}"${(E.A || E.B || E.C) ? '' : ' disabled'}>LIMPIAR</button><button class="btn green" data-a="re-guardar" style="flex:1">GUARDAR</button></div></section>
 <section class="card sec"><h2>Cierre mes</h2><div class="grid2">${L.CIERRE_MES.map(([k, t]) => inp('rc-' + k, t, fv((E.cierre || {})[k]), 'data-rc="' + k + '"')).join('')}</div><div id="rc-box">${retCierreResHTML()}</div>
 <button class="btn green" data-a="rc-fin" style="width:100%;margin-top:6px">FINALIZAR CIERRE</button></section>
+<section class="card sec"><h2>Cálculos guardados</h2>${histHTML}</section>
 <section class="card sec"><h2>Historial</h2>
 <div class="datebar" style="background:#1B6468;margin:0 0 8px"><button data-a="rmes" data-v="-1" aria-label="Mes anterior">‹</button><span class="d">${esc(mes.charAt(0).toUpperCase() + mes.slice(1))}</span><button data-a="rmes" data-v="1" aria-label="Mes siguiente">›</button></div>
 <div style="font-size:13px;color:#55625F">TOTAL RETIRADO EN EL MES</div><div style="font-size:26px;font-weight:800;margin:2px 0 8px">$${L.fmtAR(r.total)}</div>
@@ -3977,6 +3983,15 @@ ${ok ? `<section class="card sec"><h2>Paso 2: respaldo</h2><p>Primero se hace un
     }
     else if (a === 'pm-borrar') { e.preventDefault(); const ym = infEstado().pmYm; S.modal = { title: '¿Borrar lo pegado?', ok: 'SÍ, BORRAR', cancel: 'ATRÁS', danger: true, text: 'Se quita el total pegado de <b>' + esc(mesNombre(ym)) + '</b>. El informe vuelve a usar lo que haya en la app.', onOk: () => { L.borrarPegado(DB, ym); persist(); toast('Borrado', 2500); render(); } }; render(); }
     else if (a === 'imp-borrar') { e.preventDefault(); S.modal = { title: '¿Borrar lo importado?', ok: 'SÍ, BORRAR', cancel: 'ATRÁS', danger: true, text: 'Se borran las compras importadas de respaldos viejos. Podés volver a importarlas.', onOk: () => { L.borrarImportado(DB); persist(); toast('Importado borrado', 2500); render(); } }; render(); }
+    else if (a === 're-gen') { S.rcalc = v; render(); window.scrollTo(0, 0); const b = document.querySelector('.body'); if (b) b.scrollTop = 0; toast('Cargá A, B y C de ' + retMesTxt(v) + ' y tocá GUARDAR.', 5000); }
+    else if (a === 're-guardar') {
+      const ym = retYm(), E = retObj(ym), est = L.estadoRetiros(DB, ym);
+      if (!E.A && !E.B && !E.C) return toast('Cargá A, B o C antes de guardar.', 3500);
+      DB.retEstado.hist = DB.retEstado.hist || [];
+      S.modal = { title: '¿Guardar el cálculo?', ok: 'SÍ, guardar', cancel: 'NO', danger: false, text: 'Se guarda el cálculo de <b>' + esc(retMesTxt(ym)) + '</b>: anticipo $' + L.fmtAR(est.anticipo) + ', retiros $' + L.fmtAR(est.retiros) + ', estado <b>$' + L.fmtAR(est.D) + '</b>. Queda con la fecha de hoy y tu nombre.',
+        onOk: () => { DB.retEstado.hist.push({ id: gUid(), ym, A: Number(E.A) || 0, B: Number(E.B) || 0, C: Number(E.C) || 0, anticipo: est.anticipo, retiros: est.retiros, D: est.D, fecha: new Date().toISOString(), por: S.name || '?' }); if (persist()) { toast('Cálculo guardado', 3000); render(); } } };
+      render();
+    }
     else if (a === 're-limpiar') {
       const E = retObj(), ant = retYm() !== today().slice(0, 7); if (!E.A && !E.B && !E.C) return;
       S.modal = { title: '¿Limpiar A, B y C?', ok: 'SÍ, limpiar', cancel: 'NO', danger: true, text: (ant ? 'Se borran los valores de A, B y C de <b>' + esc(retMesTxt(retYm())) + '</b> y volvés al acumulado del mes en curso. ' : 'Se borran los valores de A, B y C. ') + 'No se toca el cierre de referencia, el Cierre mes ni el historial de retiros.', onOk: () => { E.A = 0; E.B = 0; E.C = 0; S.rcalc = null; persist(); render(); } };
